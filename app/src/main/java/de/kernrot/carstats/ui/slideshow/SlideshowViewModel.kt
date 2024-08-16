@@ -1,4 +1,4 @@
-package com.example.carimportsdemo.ui.slideshow
+package de.kernrot.carstats.ui.slideshow
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData

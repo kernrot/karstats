@@ -1,19 +1,22 @@
-package com.example.carimportsdemo
+package de.kernrot.carstats
 
+import android.content.pm.PackageManager
 import android.os.Bundle
-import android.util.Log
 import android.view.Menu
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.navigation.findNavController
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
-import com.example.carimportsdemo.automotive.CarHelper
-import com.example.carimportsdemo.databinding.ActivityMainBinding
-import com.example.carimportsdemo.ui.home.HomeViewModel
+import de.kernrot.carstats.R
+import de.kernrot.carstats.automotive.CarWrapper
+import de.kernrot.carstats.databinding.ActivityMainBinding
+import de.kernrot.carstats.ui.home.HomeViewModel
 import com.google.android.material.navigation.NavigationView
 import com.google.android.material.snackbar.Snackbar
 
@@ -24,17 +27,13 @@ class MainActivity : AppCompatActivity() {
     private val homeViewModel: HomeViewModel by viewModels()
 
 
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        homeViewModel.emitCarStatus(
-            try {
-                CarHelper(applicationContext)
-                "Car init OK"
-            } catch (e: NoClassDefFoundError) {
-                "NOTICE: app running on NON-AUTOMOTIVE DEVICE!!"
-            }
-        )
+        requestAllPermissions()
+
+        homeViewModel.emitCar(CarWrapper(applicationContext))
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -42,7 +41,7 @@ class MainActivity : AppCompatActivity() {
         setSupportActionBar(binding.appBarMain.toolbar)
 
         binding.appBarMain.fab.setOnClickListener { view ->
-            Snackbar.make(view, "Replace with your own action", Snackbar.LENGTH_LONG)
+            Snackbar.make(view, "binding.appBarMain.fab.setOnClickListener", Snackbar.LENGTH_LONG)
                 .setAction("Action", null).show()
         }
         val drawerLayout: DrawerLayout = binding.drawerLayout
@@ -57,6 +56,47 @@ class MainActivity : AppCompatActivity() {
         )
         setupActionBarWithNavController(navController, appBarConfiguration)
         navView.setupWithNavController(navController)
+    }
+
+    private fun requestAllPermissions() {
+        val permissions = getAllManifestPermissions()
+
+        val permissionsToRequest = permissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (permissionsToRequest.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, permissionsToRequest.toTypedArray(), 0)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        for ((index, result) in grantResults.withIndex()) {
+            if (result == PackageManager.PERMISSION_GRANTED) {
+                // Permission granted
+            } else {
+                // Permission denied
+            }
+        }
+    }
+
+    private fun getAllManifestPermissions(): Array<String> {
+        return try {
+            val packageInfo = packageManager.getPackageInfo(
+                packageName,
+                PackageManager.GET_PERMISSIONS
+            )
+            packageInfo.requestedPermissions ?: emptyArray()
+        } catch (e: PackageManager.NameNotFoundException) {
+            e.printStackTrace()
+            emptyArray()
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {

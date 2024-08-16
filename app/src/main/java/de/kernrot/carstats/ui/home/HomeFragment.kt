@@ -1,4 +1,4 @@
-package com.example.carimportsdemo.ui.home
+package de.kernrot.carstats.ui.home
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -8,9 +8,7 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Observer
-import androidx.lifecycle.ViewModelProvider
-import com.example.carimportsdemo.R
-import com.example.carimportsdemo.databinding.FragmentHomeBinding
+import de.kernrot.carstats.databinding.FragmentHomeBinding
 
 class HomeFragment : Fragment() {
 
@@ -33,6 +31,32 @@ class HomeFragment : Fragment() {
         homeViewModel.text.observe(viewLifecycleOwner, Observer {
             textView.text = it
         })
+
+        val textTimeView: TextView = binding.timeHome
+        homeViewModel.timeText.observe(viewLifecycleOwner) {
+            textTimeView.text = it
+        }
+
+        val textStatus1View: TextView = binding.status1Home
+        homeViewModel.status1Text.observe(viewLifecycleOwner) {
+            textStatus1View.text = it
+        }
+
+        val textStatus2View: TextView = binding.status2Home
+        homeViewModel.status2Text.observe(viewLifecycleOwner) {
+            textStatus2View.text = it
+        }
+
+        val textSpeedView: TextView = binding.speedHome
+        homeViewModel.speedText.observe(viewLifecycleOwner) {
+            textSpeedView.text = it
+        }
+
+        val textChargeView: TextView = binding.chargeHome
+        homeViewModel.chargeText.observe(viewLifecycleOwner) {
+            textChargeView.text = it
+        }
+
         return root
     }
 
@@ -40,4 +64,8 @@ class HomeFragment : Fragment() {
         super.onDestroyView()
         _binding = null
     }
+
+
+
+
 }

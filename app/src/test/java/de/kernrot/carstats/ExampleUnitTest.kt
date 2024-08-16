@@ -1,4 +1,4 @@
-package com.example.carimportsdemo
+package de.kernrot.carstats
 
 import org.junit.Test
 
