@@ -7,7 +7,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import androidx.lifecycle.Observer
 import de.kernrot.carstats.databinding.FragmentHomeBinding
 
 class HomeFragment : Fragment() {
@@ -23,14 +22,24 @@ class HomeFragment : Fragment() {
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
+    ): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
         val root: View = binding.root
 
+        val textLeftView: TextView = binding.leftHome
+        homeViewModel.leftText.observe(viewLifecycleOwner) {
+            textLeftView.text = it
+        }
+
+        val textRightView: TextView = binding.rightHome
+        homeViewModel.rightText.observe(viewLifecycleOwner) {
+            textRightView.text = it
+        }
+
         val textView: TextView = binding.textHome
-        homeViewModel.text.observe(viewLifecycleOwner, Observer {
+        homeViewModel.text.observe(viewLifecycleOwner) {
             textView.text = it
-        })
+        }
 
         val textTimeView: TextView = binding.timeHome
         homeViewModel.timeText.observe(viewLifecycleOwner) {

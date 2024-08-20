@@ -7,22 +7,29 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import de.kernrot.carstats.automotive.CarWrapper
 import java.text.SimpleDateFormat
+import java.time.Duration
+import java.time.LocalDateTime
 import java.util.Date
 import java.util.Locale
 
 class HomeViewModel : ViewModel() {
 
+    private val updateDelay: Long = 20
+
     val `kmh-per-ms` = 3.6
     val `mph-per-ms` = 2.237
+
+    var lastGet = LocalDateTime.now()
 
     init {
         val currentTimeUpdateHandler = Handler(Looper.getMainLooper())
 
         currentTimeUpdateHandler.post(object : Runnable {
             override fun run() {
-                _timeText.value = getCurrentTime() + " UTC " + (_updateCounter++)
 
-
+                val now = LocalDateTime.now()
+                val timeDiff = Duration.between(lastGet,now)
+                _timeText.value = now.toString() + " | get" + (_updateCounter++) + " | " + timeDiff.toMillis() + "ms"
                 _text.value = "No Error / Debug"
 
                 try {
@@ -35,19 +42,34 @@ class HomeViewModel : ViewModel() {
                     val speedMetersPerSecond = _car.getSpeed()
                     val speedKilometersPerHour = speedMetersPerSecond * `kmh-per-ms`
                     val speedMilesPerHour = speedMetersPerSecond * `mph-per-ms`
-                    _speedText.value = " | %.2f m/s | %.1f km/h | %.1f mph | ".format(
+                    _speedText.value = "%.2f m/s | %.1f km/h | %.1f mph".format(
                         speedMetersPerSecond, speedKilometersPerHour, speedMilesPerHour
                     )
+
+                    _leftText.value = "%.1f km/h".format(_car.getSpeed()* `kmh-per-ms`)
+                    _rightText.value = "%.1f km/h".format(_car.getSpeedDisplay()* `kmh-per-ms`)
+                    //_rightText.value = "%.2f m/s".format(speedMetersPerSecond)
                 }
                 catch (e: Exception) {
-                    _speedText.value = e.toString()
+                    _text.value = e.toString()
                 }
-                currentTimeUpdateHandler.postDelayed(this, 100)
+                lastGet = LocalDateTime.now()
+                currentTimeUpdateHandler.postDelayed(this, updateDelay)
             }
         })
     }
 
-    private var _updateCounter = 0;
+    private var _updateCounter = 0
+
+    private val _leftText = MutableLiveData<String>().apply {
+        value = "0 km/h"
+    }
+    val leftText: LiveData<String> = _leftText
+
+    private val _rightText = MutableLiveData<String>().apply {
+        value = "0 m/s"
+    }
+    val rightText: LiveData<String> = _rightText
 
     private val _timeText = MutableLiveData<String>().apply {
         value = getCurrentTime() + " UTC"
@@ -83,9 +105,10 @@ class HomeViewModel : ViewModel() {
     val text: LiveData<String> = _text
 
     fun emitCar(car: CarWrapper) {
-        if(iscar) return
-        _car = car;
+        if (iscar) return
+        _car = car
     }
+
 
     private var iscar : Boolean = false
     private lateinit var _car : CarWrapper

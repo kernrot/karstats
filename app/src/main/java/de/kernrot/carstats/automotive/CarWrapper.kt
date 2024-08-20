@@ -37,10 +37,18 @@ class CarWrapper(context: Context) {
     }
 
     fun getSpeed(): Float {
-        try {
-            return getFloatProperty(VehiclePropertyIds.PERF_VEHICLE_SPEED)
+        return try {
+            getFloatProperty(VehiclePropertyIds.PERF_VEHICLE_SPEED)
         } catch (e: Exception) {
-            return  0.0f
+            0.0f
+        }
+    }
+
+    fun getSpeedDisplay(): Float {
+        return try {
+            getFloatProperty(VehiclePropertyIds.PERF_VEHICLE_SPEED_DISPLAY)
+        } catch (e: Exception) {
+            0.0f
         }
     }
 
