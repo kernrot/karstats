@@ -7,6 +7,12 @@ import android.car.hardware.property.CarPropertyManager
 import android.content.Context
 
 class CarWrapper(context: Context) {
+
+    companion object {
+        private lateinit var car: Car
+        private lateinit var carPropertyManager: CarPropertyManager
+    }
+
     init {
         car = Car.createCar(context)
         carPropertyManager = car.getCarManager(Car.PROPERTY_SERVICE) as CarPropertyManager
@@ -17,6 +23,9 @@ class CarWrapper(context: Context) {
     }
     fun getIntProperty(propertyId: Int, areaId: Int = 0): Int {
         return carPropertyManager.getIntProperty(propertyId, areaId)
+    }
+    fun getIntArrayProperty(propertyId: Int, areaId: Int = 0): IntArray {
+        return carPropertyManager.getIntArrayProperty(propertyId, areaId)
     }
     fun getFloatProperty(propertyId: Int, areaId: Int = 0): Float {
         return try {
@@ -52,7 +61,15 @@ class CarWrapper(context: Context) {
         }
     }
 
-    fun getTemperature(): Float {
+    fun getTemperature(): String {
+        return "%.1f | %.1f".format(getTemperatureEnv(), getTemperatureAC())
+    }
+
+    fun getTemperatureEnv(): Float {
+        return getFloatProperty(VehiclePropertyIds.ENV_OUTSIDE_TEMPERATURE)
+    }
+
+    fun getTemperatureAC(): Float {
         return getFloatProperty(VehiclePropertyIds.HVAC_TEMPERATURE_CURRENT)
     }
 
@@ -60,29 +77,60 @@ class CarWrapper(context: Context) {
         return getFloatProperty(VehiclePropertyIds.EV_BATTERY_LEVEL)
     }
 
+    fun getBatteryCapacity(): Float {
+        return getFloatProperty(VehiclePropertyIds.EV_CURRENT_BATTERY_CAPACITY)
+    }
+
     fun getRange(): Float {
         return getFloatProperty(VehiclePropertyIds.RANGE_REMAINING)
     }
 
     fun getVehicleInfo(): String {
-        val info: Array<String> = arrayOf(
-            getStringProperty(VehiclePropertyIds.INFO_MAKE),
-            getStringProperty(VehiclePropertyIds.INFO_VIN),
-        )
-        return info.joinToString(separator = "\n")
+        try {
+
+            val info: Array<String> = arrayOf(
+                getStringProperty(VehiclePropertyIds.INFO_MAKE),
+                getStringProperty(VehiclePropertyIds.INFO_MODEL),
+                getIntProperty(VehiclePropertyIds.INFO_MODEL_YEAR).toString(),
+                getFuelTypesFromIndices(
+                    getIntArrayProperty(VehiclePropertyIds.INFO_FUEL_TYPE)
+                ).joinToString(separator = ",")
+                // getStringProperty(VehiclePropertyIds.INFO_VIN),
+            )
+            return info.joinToString(separator = " | ")
+        }
+        catch (e: Exception) {
+            return "ErrorVehicleInfo " + e.message
+        }
     }
 
     fun getTotalDistance(): Float {
         return getFloatProperty(VehiclePropertyIds.PERF_ODOMETER)
     }
 
-
-    fun getStatus(): String {
-        return "This is a car!"
+    private fun getFuelTypesFromIndices(indices: IntArray): List<String> {
+        val result = mutableListOf<String>()
+        for (index in indices) {
+            if (index in fuelTypes.indices) { // Check if index is valid
+                result.add(fuelTypes[index])
+            }
+        }
+        return result
     }
 
-    companion object {
-        private lateinit var car: Car
-        private lateinit var carPropertyManager: CarPropertyManager
-    }
+    private val fuelTypes = arrayOf(
+        "UNKNOWN",
+        "UNLEADED",
+        "LEADED",
+        "DIESEL_1",
+        "DIESEL_2",
+        "BIODIESEL",
+        "E85",
+        "LPG",
+        "CNG",
+        "LNG",
+        "ELECTRIC",
+        "HYDROGEN",
+        "OTHER"
+    )
 }

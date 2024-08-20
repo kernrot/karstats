@@ -18,8 +18,8 @@ android {
         applicationId "de.kernrot.carStatsViewer_dev"
         minSdk 28
         targetSdk 34
-        versionCode 3
-        versionName "0.002-aaos-beta"
+        versionCode 4
+        versionName "0.00"+versionCode+"-aaos-beta"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

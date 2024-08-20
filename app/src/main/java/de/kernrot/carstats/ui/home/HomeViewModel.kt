@@ -6,9 +6,11 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import de.kernrot.carstats.automotive.CarWrapper
+import de.kernrot.carstats.automotive.SensorWrapper
 import java.text.SimpleDateFormat
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -18,6 +20,8 @@ class HomeViewModel : ViewModel() {
 
     val `kmh-per-ms` = 3.6
     val `mph-per-ms` = 2.237
+
+    val spinner = "⣾⣽⣻⢿⡿⣟⣯⣷"
 
     var lastGet = LocalDateTime.now()
 
@@ -29,20 +33,23 @@ class HomeViewModel : ViewModel() {
 
                 val now = LocalDateTime.now()
                 val timeDiff = Duration.between(lastGet,now)
-                _timeText.value = now.toString() + " | get" + (_updateCounter++) + " | " + timeDiff.toMillis() + "ms"
-                _text.value = "No Error / Debug"
+                _timeText.value = now.format(DateTimeFormatter.ofPattern("HH:mm:ss")) +
+                    " " +  spinner[(_updateCounter++)%8] + " " + timeDiff.toMillis() + "ms"
+
+                _text.value = "No Error 🥰"
 
                 try {
 
-                    _status1Text.value = "Status1: " + _car.getStatus() + " 🥰"
-                    _status2Text.value = "Status2: " + _car.getTotalDistance() + " km | " + _car.getTemperature() + " °C"
-                    _chargeText.value = "Charge " + _car.getBatteryLevel().toString()
-                    //_status2Text.value = _car.getVehicleInfo()
+                    _status1Text.value = " \uD83D\uDE97 "+_car.getVehicleInfo()
+                    _status2Text.value = " ➡\uFE0F %.1f km | \uD83C\uDF21 %s".format(_car.getTotalDistance(), _car.getTemperature())
+
+                    _chargeText.value = " \uD83D\uDD0B Cap %.1f | Lv %.1f | %.1f km".format(
+                        _car.getBatteryCapacity(), _car.getBatteryLevel(), _car.getRange())
 
                     val speedMetersPerSecond = _car.getSpeed()
                     val speedKilometersPerHour = speedMetersPerSecond * `kmh-per-ms`
                     val speedMilesPerHour = speedMetersPerSecond * `mph-per-ms`
-                    _speedText.value = "%.2f m/s | %.1f km/h | %.1f mph".format(
+                    _speedText.value = " ⏲\uFE0F %.2f m/s | %.1f km/h | %.1f mph".format(
                         speedMetersPerSecond, speedKilometersPerHour, speedMilesPerHour
                     )
 
@@ -72,17 +79,17 @@ class HomeViewModel : ViewModel() {
     val rightText: LiveData<String> = _rightText
 
     private val _timeText = MutableLiveData<String>().apply {
-        value = getCurrentTime() + " UTC"
+        value = "_timeText"
     }
     val timeText: LiveData<String> = _timeText
 
     private val _status1Text = MutableLiveData<String>().apply {
-        value = "BB"
+        value = "_status1Text"
     }
     val status1Text: LiveData<String> = _status1Text
 
     private val _status2Text = MutableLiveData<String>().apply {
-        value = "🥰2"
+        value = "_status2Text"
     }
     val status2Text: LiveData<String> = _status2Text
 
@@ -96,20 +103,18 @@ class HomeViewModel : ViewModel() {
     }
     val speedText: LiveData<String> = _speedText
 
-    private fun getCurrentTime(): String {
-        val currentTime = Date()
-        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
-        return formatter.format(currentTime)
-    }
     private val _text = MutableLiveData<String>("Not sure if this is a car. Currently it's not!")
     val text: LiveData<String> = _text
 
     fun emitCar(car: CarWrapper) {
-        if (iscar) return
         _car = car
     }
 
+    fun emitSensors(sensors: SensorWrapper) {
+        _sensors = sensors
+    }
 
-    private var iscar : Boolean = false
     private lateinit var _car : CarWrapper
+
+    private lateinit var _sensors : SensorWrapper
 }

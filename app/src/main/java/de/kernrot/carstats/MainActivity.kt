@@ -19,6 +19,7 @@ import de.kernrot.carstats.databinding.ActivityMainBinding
 import de.kernrot.carstats.ui.home.HomeViewModel
 import com.google.android.material.navigation.NavigationView
 import com.google.android.material.snackbar.Snackbar
+import de.kernrot.carstats.automotive.SensorWrapper
 
 class MainActivity : AppCompatActivity() {
     private lateinit var appBarConfiguration: AppBarConfiguration
@@ -34,6 +35,7 @@ class MainActivity : AppCompatActivity() {
         requestAllPermissions()
 
         homeViewModel.emitCar(CarWrapper(applicationContext))
+        homeViewModel.emitSensors(SensorWrapper(applicationContext))
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
