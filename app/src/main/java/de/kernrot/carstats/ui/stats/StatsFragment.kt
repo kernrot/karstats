@@ -1,4 +1,4 @@
-package de.kernrot.carstats.ui.home
+package de.kernrot.carstats.ui.stats
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -9,9 +9,9 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import de.kernrot.carstats.databinding.FragmentHomeBinding
 
-class HomeFragment : Fragment() {
+class StatsFragment : Fragment() {
 
-    private val homeViewModel: HomeViewModel by activityViewModels()
+    private val statsViewModel: StatsViewModel by activityViewModels()
     private var _binding: FragmentHomeBinding? = null
 
     // This property is only valid between onCreateView and
@@ -27,42 +27,47 @@ class HomeFragment : Fragment() {
         val root: View = binding.root
 
         val textLeftView: TextView = binding.leftHome
-        homeViewModel.leftText.observe(viewLifecycleOwner) {
+        statsViewModel.leftText.observe(viewLifecycleOwner) {
             textLeftView.text = it
         }
 
         val textRightView: TextView = binding.rightHome
-        homeViewModel.rightText.observe(viewLifecycleOwner) {
+        statsViewModel.rightText.observe(viewLifecycleOwner) {
             textRightView.text = it
         }
 
         val textView: TextView = binding.textHome
-        homeViewModel.text.observe(viewLifecycleOwner) {
+        statsViewModel.text.observe(viewLifecycleOwner) {
             textView.text = it
         }
 
         val textTimeView: TextView = binding.timeHome
-        homeViewModel.timeText.observe(viewLifecycleOwner) {
+        statsViewModel.timeText.observe(viewLifecycleOwner) {
             textTimeView.text = it
         }
 
-        val textStatus1View: TextView = binding.status1Home
-        homeViewModel.status1Text.observe(viewLifecycleOwner) {
-            textStatus1View.text = it
+        val textCarInfoView: TextView = binding.carInfoHome
+        statsViewModel.carInfoText.observe(viewLifecycleOwner) {
+            textCarInfoView.text = it
         }
 
-        val textStatus2View: TextView = binding.status2Home
-        homeViewModel.status2Text.observe(viewLifecycleOwner) {
-            textStatus2View.text = it
+        val textCarStatusView: TextView = binding.carStatusHome
+        statsViewModel.status2Text.observe(viewLifecycleOwner) {
+            textCarStatusView.text = it
         }
 
         val textSpeedView: TextView = binding.speedHome
-        homeViewModel.speedText.observe(viewLifecycleOwner) {
+        statsViewModel.speedText.observe(viewLifecycleOwner) {
             textSpeedView.text = it
         }
 
+        val textGpsView: TextView = binding.gpsHome
+        statsViewModel.gpsText.observe(viewLifecycleOwner) {
+            textGpsView.text = it
+        }
+
         val textChargeView: TextView = binding.chargeHome
-        homeViewModel.chargeText.observe(viewLifecycleOwner) {
+        statsViewModel.chargeText.observe(viewLifecycleOwner) {
             textChargeView.text = it
         }
 

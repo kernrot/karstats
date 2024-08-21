@@ -1,8 +1,12 @@
 package de.kernrot.carstats
 
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Bundle
+import android.util.Log
 import android.view.Menu
+import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -13,29 +17,37 @@ import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
-import de.kernrot.carstats.R
-import de.kernrot.carstats.automotive.CarWrapper
-import de.kernrot.carstats.databinding.ActivityMainBinding
-import de.kernrot.carstats.ui.home.HomeViewModel
 import com.google.android.material.navigation.NavigationView
+import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
+import de.kernrot.carstats.automotive.CarWrapper
+import de.kernrot.carstats.automotive.GpsWrapper
 import de.kernrot.carstats.automotive.SensorWrapper
+import de.kernrot.carstats.databinding.ActivityMainBinding
+import de.kernrot.carstats.ui.stats.StatsViewModel
+
 
 class MainActivity : AppCompatActivity() {
     private lateinit var appBarConfiguration: AppBarConfiguration
     private lateinit var binding: ActivityMainBinding
 
-    private val homeViewModel: HomeViewModel by viewModels()
+    private val statsViewModel: StatsViewModel by viewModels()
 
+    val permissionsDict: MutableMap<Int, String> = mutableMapOf()
 
-
+    @SuppressLint("MissingPermission")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         requestAllPermissions()
 
-        homeViewModel.emitCar(CarWrapper(applicationContext))
-        homeViewModel.emitSensors(SensorWrapper(applicationContext))
+        statsViewModel.emitCar(CarWrapper(applicationContext))
+        statsViewModel.emitSensors(SensorWrapper(applicationContext))
+
+        val gpsLocation = GpsWrapper()
+        val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+        locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500, 1.0f, gpsLocation)
+        statsViewModel.emitGps(gpsLocation)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -43,8 +55,26 @@ class MainActivity : AppCompatActivity() {
         setSupportActionBar(binding.appBarMain.toolbar)
 
         binding.appBarMain.fab.setOnClickListener { view ->
-            Snackbar.make(view, "binding.appBarMain.fab.setOnClickListener", Snackbar.LENGTH_LONG)
-                .setAction("Action", null).show()
+            run {
+                val permissionsText =
+                permissionsDict.entries.joinToString("\n") {
+                        (key, value) ->
+                    "Car $key: " + value.replace("requires android.car.","")
+                }
+
+                Snackbar.make(
+                    view,
+                    "requestAllPermissions\n$permissionsText",
+                    BaseTransientBottomBar.LENGTH_INDEFINITE)
+                    .apply {
+                        this.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.apply {
+                            maxLines = 5
+                            isSingleLine = false
+                        }
+                    }.show()
+
+                requestAllPermissions()
+            }
         }
         val drawerLayout: DrawerLayout = binding.drawerLayout
         val navView: NavigationView = binding.navView
@@ -75,15 +105,15 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
-        grantResults: IntArray
+        grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
 
         for ((index, result) in grantResults.withIndex()) {
             if (result == PackageManager.PERMISSION_GRANTED) {
-                // Permission granted
+                // okay
             } else {
-                // Permission denied
+                permissionsDict[index] = permissions[index]
             }
         }
     }

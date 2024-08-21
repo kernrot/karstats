@@ -1,10 +1,14 @@
 package de.kernrot.carstats.automotive
 
 import android.car.Car
+import android.car.FuelType
+import android.car.VehicleGear
+import android.car.VehicleIgnitionState
 import android.car.VehiclePropertyIds
 import android.car.hardware.CarPropertyValue
 import android.car.hardware.property.CarPropertyManager
 import android.content.Context
+import kotlin.Float.Companion.NaN
 
 class CarWrapper(context: Context) {
 
@@ -12,6 +16,8 @@ class CarWrapper(context: Context) {
         private lateinit var car: Car
         private lateinit var carPropertyManager: CarPropertyManager
     }
+
+    val errorDict: MutableMap<Int, String> = mutableMapOf()
 
     init {
         car = Car.createCar(context)
@@ -31,7 +37,8 @@ class CarWrapper(context: Context) {
         return try {
             carPropertyManager.getFloatProperty(propertyId, areaId)
         } catch  (e: Exception) {
-            0.0f
+            errorDict[propertyId] = e.message.toString()
+            NaN // propertyId.toFloat()
         }
     }
     fun getBooleanProperty(propertyId: Int, areaId: Int = 0): Boolean {
@@ -41,7 +48,8 @@ class CarWrapper(context: Context) {
         return try {
             carPropertyManager.getProperty<String>(propertyId, areaId).value as String
         } catch (e: Exception) {
-            return e.message + "carProperty getString"
+            errorDict[propertyId] = e.message.toString()
+            return "carString $propertyId"
         }
     }
 
@@ -49,7 +57,8 @@ class CarWrapper(context: Context) {
         return try {
             getFloatProperty(VehiclePropertyIds.PERF_VEHICLE_SPEED)
         } catch (e: Exception) {
-            0.0f
+            errorDict[VehiclePropertyIds.PERF_VEHICLE_SPEED] = e.message.toString()
+            NaN
         }
     }
 
@@ -57,7 +66,8 @@ class CarWrapper(context: Context) {
         return try {
             getFloatProperty(VehiclePropertyIds.PERF_VEHICLE_SPEED_DISPLAY)
         } catch (e: Exception) {
-            0.0f
+            errorDict[VehiclePropertyIds.PERF_VEHICLE_SPEED_DISPLAY] = e.message.toString()
+            NaN
         }
     }
 
@@ -70,19 +80,49 @@ class CarWrapper(context: Context) {
     }
 
     fun getTemperatureAC(): Float {
-        return getFloatProperty(VehiclePropertyIds.HVAC_TEMPERATURE_CURRENT)
+        return getFloatProperty(VehiclePropertyIds.HVAC_TEMPERATURE_SET) // HVAC_TEMPERATURE_CURRENT always zero
     }
 
     fun getBatteryLevel(): Float {
         return getFloatProperty(VehiclePropertyIds.EV_BATTERY_LEVEL)
     }
 
-    fun getBatteryCapacity(): Float {
-        return getFloatProperty(VehiclePropertyIds.EV_CURRENT_BATTERY_CAPACITY)
+    fun getBatteryCapacitySpec(): Float { // nominal battery capacity from when the vehicle was new
+        return getFloatProperty(VehiclePropertyIds.INFO_EV_BATTERY_CAPACITY)/1000 // EV_BATTERY_CAPACITY always zero
+    }
+
+    fun getBatteryCapacityNow(): Float { // captures the real-time battery capacity taking into account factors such as battery aging and temperature dependency
+        return getFloatProperty(VehiclePropertyIds.EV_CURRENT_BATTERY_CAPACITY)/1000
+    }
+
+    fun getBatteryCharge(): Float {
+        return getFloatProperty(VehiclePropertyIds.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE) // EV_BATTERY_CAPACITY always zero
     }
 
     fun getRange(): Float {
         return getFloatProperty(VehiclePropertyIds.RANGE_REMAINING)
+    }
+
+    fun getIgnitionState(): String {
+        return vehicleIgnitionStates[getIntProperty(VehiclePropertyIds.IGNITION_STATE)]?:"Unknown IgnitionState"
+    }
+
+    fun getGear(): String {
+        return vehicleGearStates[getIntProperty(VehiclePropertyIds.GEAR_SELECTION)]?:"Unknown VehicleGear"
+    }
+
+    fun getVehicleState(): String {
+        try {
+
+            val info: Array<String> = arrayOf(
+                getIgnitionState(),
+                getGear(),
+            )
+            return info.joinToString(separator = " | ")
+        }
+        catch (e: Exception) {
+            return "ErrorVehicleState " + e.message
+        }
     }
 
     fun getVehicleInfo(): String {
@@ -94,8 +134,7 @@ class CarWrapper(context: Context) {
                 getIntProperty(VehiclePropertyIds.INFO_MODEL_YEAR).toString(),
                 getFuelTypesFromIndices(
                     getIntArrayProperty(VehiclePropertyIds.INFO_FUEL_TYPE)
-                ).joinToString(separator = ",")
-                // getStringProperty(VehiclePropertyIds.INFO_VIN),
+                ).joinToString(separator = ","),
             )
             return info.joinToString(separator = " | ")
         }
@@ -105,32 +144,70 @@ class CarWrapper(context: Context) {
     }
 
     fun getTotalDistance(): Float {
-        return getFloatProperty(VehiclePropertyIds.PERF_ODOMETER)
+        return getFloatProperty(VehiclePropertyIds.PERF_ODOMETER) // PERF_ODOMETER always zero - needs android.car.permission.CAR_MILEAGE?
     }
 
     private fun getFuelTypesFromIndices(indices: IntArray): List<String> {
         val result = mutableListOf<String>()
         for (index in indices) {
-            if (index in fuelTypes.indices) { // Check if index is valid
-                result.add(fuelTypes[index])
+            if (index in fuelTypes.keys) { // Check if index is valid
+                result.add(fuelTypes[index]?:"Unknown FuelType")
             }
         }
         return result
     }
 
-    private val fuelTypes = arrayOf(
-        "UNKNOWN",
-        "UNLEADED",
-        "LEADED",
-        "DIESEL_1",
-        "DIESEL_2",
-        "BIODIESEL",
-        "E85",
-        "LPG",
-        "CNG",
-        "LNG",
-        "ELECTRIC",
-        "HYDROGEN",
-        "OTHER"
+    private val fuelTypes = mapOf(
+        FuelType.UNKNOWN to "UNKNOWN",
+        FuelType.UNLEADED to "UNLEADED",
+        FuelType.LEADED to "LEADED",
+        FuelType.DIESEL_1 to "DIESEL1",
+        FuelType.DIESEL_2 to "DIESEL2",
+        FuelType.BIODIESEL to "BIODIESEL",
+        FuelType.E85 to "E85",
+        FuelType.LPG to "LPG",
+        FuelType.CNG to "CNG",
+        FuelType.LNG to "LNG",
+        FuelType.ELECTRIC to "ELECTRIC",
+        FuelType.HYDROGEN to "HYDROGEN",
+        FuelType.OTHER to "OTHER"
+    )
+
+    private val vehicleIgnitionStates = mapOf(
+        VehicleIgnitionState.UNDEFINED to "NONE",
+        VehicleIgnitionState.LOCK to "LOCK",
+        VehicleIgnitionState.OFF to "OFF",
+        VehicleIgnitionState.ACC to "ACC",
+        VehicleIgnitionState.ON to "ON",
+        VehicleIgnitionState.START to "START"
+    )
+
+    val vehicleGearStates = mapOf(
+        VehicleGear.GEAR_UNKNOWN to "unknown",VehicleGear.GEAR_NEUTRAL to "neutral",
+        VehicleGear.GEAR_REVERSE to "reverse",
+        VehicleGear.GEAR_PARK to "park",
+        VehicleGear.GEAR_DRIVE to "drive",
+        VehicleGear.GEAR_FIRST to "first",
+        VehicleGear.GEAR_SECOND to "second",
+        VehicleGear.GEAR_THIRD to "third",
+        VehicleGear.GEAR_FOURTH to "fourth",
+        VehicleGear.GEAR_FIFTH to "fifth",
+        VehicleGear.GEAR_SIXTH to "sixth",
+        VehicleGear.GEAR_SEVENTH to "seventh",
+        VehicleGear.GEAR_EIGHTH to "eighth",
+        VehicleGear.GEAR_NINTH to "ninth",
+        /*
+        VehicleGear.GEAR_TENTH to "tenth",
+        VehicleGear.GEAR_ELEVENTH to "eleventh",
+        VehicleGear.GEAR_TWELFTH to "twelfth",
+        VehicleGear.GEAR_THIRTEENTH to "thirteenth",
+        VehicleGear.GEAR_FOURTEENTH to "fourteenth",
+        VehicleGear.GEAR_FIFTEENTH to "fifteenth",
+        VehicleGear.GEAR_SIXTEENTH to "sixteenth",
+        VehicleGear.GEAR_LOW to "low",
+        VehicleGear.GEAR_LOW_2 to "low_2",
+        VehicleGear.GEAR_SPORT to "sport",
+        VehicleGear.GEAR_MANUAL to "manual"
+         */
     )
 }
