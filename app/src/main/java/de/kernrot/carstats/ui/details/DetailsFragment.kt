@@ -1,4 +1,4 @@
-package de.kernrot.carstats.ui.slideshow
+package de.kernrot.carstats.ui.details
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -8,12 +8,12 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
-import de.kernrot.carstats.databinding.FragmentSlideshowBinding
+import de.kernrot.carstats.databinding.FragmentDetailsBinding
 
-class SlideshowFragment : Fragment() {
+class DetailsFragment : Fragment() {
 
-    private lateinit var slideshowViewModel: SlideshowViewModel
-    private var _binding: FragmentSlideshowBinding? = null
+    private lateinit var detailsViewModel: DetailsViewModel
+    private var _binding: FragmentDetailsBinding? = null
 
     // This property is only valid between onCreateView and
     // onDestroyView.
@@ -24,14 +24,14 @@ class SlideshowFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        slideshowViewModel =
-            ViewModelProvider(this).get(SlideshowViewModel::class.java)
+        detailsViewModel =
+            ViewModelProvider(this).get(DetailsViewModel::class.java)
 
-        _binding = FragmentSlideshowBinding.inflate(inflater, container, false)
+        _binding = FragmentDetailsBinding.inflate(inflater, container, false)
         val root: View = binding.root
 
-        val textView: TextView = binding.textSlideshow
-        slideshowViewModel.text.observe(viewLifecycleOwner, Observer {
+        val textView: TextView = binding.textDetails
+        detailsViewModel.text.observe(viewLifecycleOwner, Observer {
             textView.text = it
         })
         return root

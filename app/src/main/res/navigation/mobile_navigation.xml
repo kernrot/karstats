@@ -8,18 +8,18 @@
     <fragment
         android:id="@+id/nav_home"
         android:name="de.kernrot.carstats.ui.stats.StatsFragment"
-        android:label="@string/menu_home"
-        tools:layout="@layout/fragment_home" />
+        android:label="@string/menu_stats"
+        tools:layout="@layout/fragment_stats" />
 
     <fragment
         android:id="@+id/nav_gallery"
-        android:name="de.kernrot.carstats.ui.gallery.GalleryFragment"
-        android:label="@string/menu_gallery"
-        tools:layout="@layout/fragment_gallery" />
+        android:name="de.kernrot.carstats.ui.details.DetailsFragment"
+        android:label="@string/menu_details"
+        tools:layout="@layout/fragment_details" />
 
     <fragment
         android:id="@+id/nav_slideshow"
-        android:name="de.kernrot.carstats.ui.slideshow.SlideshowFragment"
-        android:label="@string/menu_slideshow"
-        tools:layout="@layout/fragment_slideshow" />
+        android:name="de.kernrot.carstats.ui.settings.SettingsFragment"
+        android:label="@string/menu_settings"
+        tools:layout="@layout/fragment_settings" />
 </navigation>
