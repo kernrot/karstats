@@ -8,6 +8,9 @@ import android.car.VehiclePropertyIds
 import android.car.hardware.CarPropertyValue
 import android.car.hardware.property.CarPropertyManager
 import android.content.Context
+import android.content.SharedPreferences
+import android.provider.Settings
+import android.provider.Settings.*
 import kotlin.Float.Companion.NaN
 
 class CarWrapper(context: Context) {
@@ -17,9 +20,45 @@ class CarWrapper(context: Context) {
         private lateinit var carPropertyManager: CarPropertyManager
     }
 
+    var carInfo = false
+    var carInfoMake: String = "Make"
+    var carInfoModel: String = "Model"
+    var carInfoMYear: Int = 1990
+    var carInfoFuelType: IntArray = intArrayOf()
+
+    var carPackageName: String = "CarStats"
+    var carPackageVer: String ="unknown"
+
+    fun getVehicleInfo(): String {
+
+        if(!carInfo) {
+            try {
+                carInfoMake = getStringProperty(VehiclePropertyIds.INFO_MAKE)
+                carInfoModel = getStringProperty(VehiclePropertyIds.INFO_MODEL)
+                carInfoMYear = getIntProperty(VehiclePropertyIds.INFO_MODEL_YEAR)
+                carInfoFuelType = getIntArrayProperty(VehiclePropertyIds.INFO_FUEL_TYPE)
+                carInfo = true
+            } catch (e: Exception) {
+                errorDict[0] = e.message.toString()
+            }
+        }
+
+            val info: Array<String> = arrayOf(
+                carInfoMake,
+                carInfoModel,
+                carInfoMYear.toString(),
+                getFuelTypesFromIndices(carInfoFuelType),
+            )
+            return info.joinToString(separator = " | ")
+    }
     val errorDict: MutableMap<Int, String> = mutableMapOf()
 
     init {
+
+        val p =  context.packageManager.getPackageInfo(context.packageName, 0)
+        carPackageName = p.packageName
+        carPackageVer = p.versionName
+
         car = Car.createCar(context)
         carPropertyManager = car.getCarManager(Car.PROPERTY_SERVICE) as CarPropertyManager
     }
@@ -71,19 +110,15 @@ class CarWrapper(context: Context) {
         }
     }
 
-    fun getTemperature(): String {
-        return "%.1f | %.1f".format(getTemperatureEnv(), getTemperatureAC())
-    }
-
     fun getTemperatureEnv(): Float {
         return getFloatProperty(VehiclePropertyIds.ENV_OUTSIDE_TEMPERATURE)
     }
 
     fun getTemperatureAC(): Float {
-        return getFloatProperty(VehiclePropertyIds.HVAC_TEMPERATURE_SET) // HVAC_TEMPERATURE_CURRENT always zero
+        return getFloatProperty(VehiclePropertyIds.HVAC_TEMPERATURE_SET) // HVAC_TEMPERATURE_SET,HVAC_TEMPERATURE_CURRENT always zero
     }
 
-    fun getBatteryLevel(): Float {
+    fun getBatteryEnergy(): Float {
         return getFloatProperty(VehiclePropertyIds.EV_BATTERY_LEVEL)
     }
 
@@ -92,7 +127,7 @@ class CarWrapper(context: Context) {
     }
 
     fun getBatteryCapacityNow(): Float { // captures the real-time battery capacity taking into account factors such as battery aging and temperature dependency
-        return getFloatProperty(VehiclePropertyIds.EV_CURRENT_BATTERY_CAPACITY)/1000
+        return getFloatProperty(VehiclePropertyIds.EV_CURRENT_BATTERY_CAPACITY)/1000 // EV_CURRENT_BATTERY_CAPACITY always zero
     }
 
     fun getBatteryCharge(): Float {
@@ -125,36 +160,19 @@ class CarWrapper(context: Context) {
         }
     }
 
-    fun getVehicleInfo(): String {
-        try {
-
-            val info: Array<String> = arrayOf(
-                getStringProperty(VehiclePropertyIds.INFO_MAKE),
-                getStringProperty(VehiclePropertyIds.INFO_MODEL),
-                getIntProperty(VehiclePropertyIds.INFO_MODEL_YEAR).toString(),
-                getFuelTypesFromIndices(
-                    getIntArrayProperty(VehiclePropertyIds.INFO_FUEL_TYPE)
-                ).joinToString(separator = ","),
-            )
-            return info.joinToString(separator = " | ")
-        }
-        catch (e: Exception) {
-            return "ErrorVehicleInfo " + e.message
-        }
-    }
-
     fun getTotalDistance(): Float {
         return getFloatProperty(VehiclePropertyIds.PERF_ODOMETER) // PERF_ODOMETER always zero - needs android.car.permission.CAR_MILEAGE?
     }
 
-    private fun getFuelTypesFromIndices(indices: IntArray): List<String> {
+    private fun getFuelTypesFromIndices(indices: IntArray): String {
+
         val result = mutableListOf<String>()
         for (index in indices) {
             if (index in fuelTypes.keys) { // Check if index is valid
                 result.add(fuelTypes[index]?:"Unknown FuelType")
             }
         }
-        return result
+        return result.joinToString(separator = ",")
     }
 
     private val fuelTypes = mapOf(

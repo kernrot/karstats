@@ -26,14 +26,13 @@ import de.kernrot.carstats.automotive.SensorWrapper
 import de.kernrot.carstats.databinding.ActivityMainBinding
 import de.kernrot.carstats.ui.stats.StatsViewModel
 
-
 class MainActivity : AppCompatActivity() {
     private lateinit var appBarConfiguration: AppBarConfiguration
     private lateinit var binding: ActivityMainBinding
 
     private val statsViewModel: StatsViewModel by viewModels()
 
-    val permissionsDict: MutableMap<Int, String> = mutableMapOf()
+    private val permissionsDict: MutableMap<Int, String> = mutableMapOf()
 
     @SuppressLint("MissingPermission")
     override fun onCreate(savedInstanceState: Bundle?) {

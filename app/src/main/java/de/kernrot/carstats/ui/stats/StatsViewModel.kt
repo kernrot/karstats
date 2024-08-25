@@ -1,6 +1,5 @@
 package de.kernrot.carstats.ui.stats
 
-import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.LiveData
@@ -9,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import de.kernrot.carstats.automotive.CarWrapper
 import de.kernrot.carstats.automotive.GpsWrapper
 import de.kernrot.carstats.automotive.SensorWrapper
+import org.json.JSONObject
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -17,39 +17,37 @@ import java.time.format.DateTimeFormatter
 class StatsViewModel : ViewModel() {
 
     private val updateDelay: Long = 20
+    private val uploadDelay: Long = 1000
 
-    val `kmh-per-ms` = 3.6
-    val `mph-per-ms` = 2.237
+    val `kmh-per-ms` = 3.6f
+    val `mph-per-ms` = 2.237f
 
     val spinner = "⣾⣽⣻⢿⡿⣟⣯⣷".reversed()
 
     var lastGet = LocalDateTime.now()
 
     init {
-        val currentTimeUpdateHandler = Handler(Looper.getMainLooper())
-
-        currentTimeUpdateHandler.post(object : Runnable {
-            @SuppressLint("MissingPermission")
+        val carDataUpdateHandler = Handler(Looper.getMainLooper())
+        carDataUpdateHandler.post(object : Runnable {
             override fun run() {
                 _updateCounter++
                 val now = LocalDateTime.now()
                 val timeDiff = Duration.between(lastGet,now).toMillis()
-                _timeText.value = arrayOf(
-                        "\uD83D\uDD51 ",
+                _timeText.value = " \uD83D\uDD51 " + arrayOf(
                         now.format(DateTimeFormatter.ofPattern("dd.MM.yy")),
-                        spinner[(_updateCounter/8)%8],
+                        //spinner[(_updateCounter/8)%8],
                         now.format(DateTimeFormatter.ofPattern("HH:mm:ss")),
-                        spinner[(_updateCounter)%8],
-                        " %sms (%.0ffps)".format( timeDiff, (1000.0f/timeDiff)))
-                    .joinToString(" ")
+                        //spinner[(_updateCounter)%8],
+                        //" %sms (%.0ffps)".format( timeDiff, (1000.0f/timeDiff))
+                ).joinToString(" | ")
 
                 try {
 
-                    _carInfoText.value = " \uD83D\uDE97 "+_car.getVehicleInfo()
-                    _carStatusText.value = " ➡\uFE0F %s | %.1f km | \uD83C\uDF21 %s".format(_car.getVehicleState(), _car.getTotalDistance(), _car.getTemperature())
+                    _carInfoText.value = " \uD83D\uDE97 "+_car.getVehicleInfo()+ " | " + _car.getVehicleState()
+                    _carStatusText.value = " \uD83C\uDF21 %.1f°C".format(_car.getTemperatureEnv())
 
-                    _chargeText.value = " \uD83D\uDD0B %.1f/%.1f kWh | Lv %.2f kWh | Range %.0f km".format(
-                        _car.getBatteryCapacityNow(), _car.getBatteryCapacitySpec(), _car.getBatteryLevel()/1000, _car.getRange()/1000)
+                    _chargeText.value = " \uD83D\uDD0B %.1f/%.1f kWh (%.1f%%) | Range %.0f km".format(
+                        (_car.getBatteryEnergy()/1000), _car.getBatteryCapacitySpec(), (_car.getBatteryEnergy()/(_car.getBatteryCapacitySpec()*10)), _car.getRange()/1000)
 
                     val speedMetersPerSecond = _car.getSpeed()
                     val speedKilometersPerHour = speedMetersPerSecond * `kmh-per-ms`
@@ -61,8 +59,7 @@ class StatsViewModel : ViewModel() {
                     _gpsText.value = " \uD83D\uDCE1 %.2f;%.2f (±%.1fm) | %.1f (±%.1f) km/h".format(_gps.latitude, _gps.longitude, _gps.locationAccuracy, _gps.speed*`kmh-per-ms`, _gps.speedAccuracy *`kmh-per-ms` )
 
                     _leftText.value = "%.1f km/h".format(_car.getSpeed()* `kmh-per-ms`)
-                    _rightText.value = "%.1f disp".format(_car.getSpeedDisplay()* `kmh-per-ms`) + "\n" + "%.1f gps".format(_gps.speed*`kmh-per-ms`)
-                    //_rightText.value = "%.2f m/s".format(speedMetersPerSecond)
+                    _rightText.value = "%.1f km/h".format(_gps.speed*`kmh-per-ms`)
                 }
                 catch (e: Exception) {
                     _car.errorDict[0] = e.message.toString()
@@ -78,9 +75,48 @@ class StatsViewModel : ViewModel() {
 
 
                 lastGet = LocalDateTime.now()
-                currentTimeUpdateHandler.postDelayed(this, updateDelay)
+                carDataUpdateHandler.postDelayed(this, updateDelay)
             }
         })
+
+        val carDataWebReportHandler = Handler(Looper.getMainLooper())
+        carDataWebReportHandler.post(object : Runnable {
+            override fun run() {
+
+                val statsUrl = "https://data.bbbeton.de/api/carstats/test"
+
+                val statsData = JSONObject(
+                    mutableMapOf(
+                        "speed" to "%.1f".format((_car.getSpeed() * `kmh-per-ms`)),
+                        "battery" to "%.2f".format(_car.getBatteryEnergy() / 1000f),
+                        "soc" to "%.2f".format(_car.getBatteryEnergy() / (_car.getBatteryCapacitySpec() * 10f)),
+                        "range" to "%.2f".format(_car.getRange() / 1000f),
+                        "temperature" to "%.1f".format(_car.getTemperatureEnv()),
+                        "gps-lat" to "%.1f".format(_gps.latitude),
+                        "gps-long" to "%.6f".format(_gps.longitude),
+                        "gps-speed" to "%.6f".format(_gps.speed),
+                ) as Map<String, String>)
+
+
+                statsData.put("car-android-id", _car.carAndroidId)
+                statsData.put("car-package-name", _car.carPackageName)
+                statsData.put("car-package-version", _car.carPackageVer)
+
+                statsData.put("car-info-make", _car.carInfoMake)
+                statsData.put("car-info-model", _car.carInfoModel)
+                statsData.put("car-info-year", _car.carInfoMYear)
+
+
+                Thread(Runnable {
+                    try {
+                        StatsWebReporter.sendStats(statsUrl, statsData.toString(4))
+                    } catch (e: Exception) {
+                        _car.errorDict[1] = e.message.toString()
+                    }
+                }).start()
+
+                carDataWebReportHandler.postDelayed(this, uploadDelay)
+            }})
     }
 
     private var _updateCounter = 0
