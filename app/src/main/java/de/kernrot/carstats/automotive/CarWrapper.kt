@@ -8,9 +8,6 @@ import android.car.VehiclePropertyIds
 import android.car.hardware.CarPropertyValue
 import android.car.hardware.property.CarPropertyManager
 import android.content.Context
-import android.content.SharedPreferences
-import android.provider.Settings
-import android.provider.Settings.*
 import kotlin.Float.Companion.NaN
 
 class CarWrapper(context: Context) {
@@ -20,14 +17,19 @@ class CarWrapper(context: Context) {
         private lateinit var carPropertyManager: CarPropertyManager
     }
 
+
     var carInfo = false
-    var carInfoMake: String = "Make"
-    var carInfoModel: String = "Model"
+    var carInfoMake: String = "unknown Make"
+    var carInfoModel: String = "unknown Model"
     var carInfoMYear: Int = 1990
     var carInfoFuelType: IntArray = intArrayOf()
 
-    var carPackageName: String = "CarStats"
-    var carPackageVer: String ="unknown"
+    var carUserPlate: String ="unknown Plate"
+    var carPackageInstallUuid: String ="unknown Uuid"
+
+    var carPackageName: String = "unknown CarStats PackageName"
+    var carPackageVer: String ="unknown PackageVersion"
+
 
     fun getVehicleInfo(): String {
 
@@ -58,6 +60,9 @@ class CarWrapper(context: Context) {
         val p =  context.packageManager.getPackageInfo(context.packageName, 0)
         carPackageName = p.packageName
         carPackageVer = p.versionName
+
+        carPackageInstallUuid = context.getSharedPreferences("CarStats", Context.MODE_PRIVATE).getString("uuid","unknown Uuid")?:"unknown Uuid";
+        carUserPlate = context.getSharedPreferences("CarStats", Context.MODE_PRIVATE).getString("plate", carPackageInstallUuid.reversed().take(12).reversed())?:"unknown Plate";
 
         car = Car.createCar(context)
         carPropertyManager = car.getCarManager(Car.PROPERTY_SERVICE) as CarPropertyManager

@@ -14,27 +14,31 @@ class SensorWrapper(context: Context) : SensorEventListener {
         private lateinit var sensorsManager: SensorManager
     }
 
+    var sensorTemperatureAmbient : Float = 0.0f
+    var sensorLight : Float = 0.0f
+
     init {
         sensorsManager = context.getSystemService(SENSOR_SERVICE) as SensorManager
-        var sensor1 = sensorsManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE)
 
-        sensorsManager.registerListener(this, sensor1, SensorManager.SENSOR_DELAY_NORMAL)
-    }
-
-    fun getTemperature(): Float {
-        return 0.0f
-    }
-
-    fun <T>getProperty(propertyId: Int, areaId: Int = 0): CarPropertyValue<T>? {
-        return null // carPropertyManager.getProperty<T>(propertyId, areaId)
+        sensorsManager.registerListener(this, sensorsManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE), SensorManager.SENSOR_DELAY_NORMAL)
+        sensorsManager.registerListener(this, sensorsManager.getDefaultSensor(Sensor.TYPE_LIGHT), SensorManager.SENSOR_DELAY_NORMAL)
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        TODO("Not yet implemented")
+
+        if (event != null) {
+            if (event.sensor.type == Sensor.TYPE_AMBIENT_TEMPERATURE) {
+                sensorTemperatureAmbient = event.values[0]
+            }
+            if (event.sensor.type == Sensor.TYPE_LIGHT) {
+                sensorLight = event.values[0]
+            }
+        }
     }
 
+
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-        TODO("Not yet implemented")
+        val acc = accuracy
     }
 
 }

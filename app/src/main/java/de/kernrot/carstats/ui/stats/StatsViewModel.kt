@@ -9,6 +9,8 @@ import de.kernrot.carstats.automotive.CarWrapper
 import de.kernrot.carstats.automotive.GpsWrapper
 import de.kernrot.carstats.automotive.SensorWrapper
 import org.json.JSONObject
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -17,7 +19,9 @@ import java.time.format.DateTimeFormatter
 class StatsViewModel : ViewModel() {
 
     private val updateDelay: Long = 20
-    private val uploadDelay: Long = 1000
+
+    private val uploadFastDelay: Long = 100
+    private val uploadSlowDelay: Long = 10000
 
     val `kmh-per-ms` = 3.6f
     val `mph-per-ms` = 2.237f
@@ -44,7 +48,7 @@ class StatsViewModel : ViewModel() {
                 try {
 
                     _carInfoText.value = " \uD83D\uDE97 "+_car.getVehicleInfo()+ " | " + _car.getVehicleState()
-                    _carStatusText.value = " \uD83C\uDF21 %.1f°C".format(_car.getTemperatureEnv())
+                    _carStatusText.value = " \uD83C\uDF21 %.1f°C | %.1f°C | %.0f lx".format(_car.getTemperatureEnv(), _sensors.sensorTemperatureAmbient, _sensors.sensorLight)
 
                     _chargeText.value = " \uD83D\uDD0B %.1f/%.1f kWh (%.1f%%) | Range %.0f km".format(
                         (_car.getBatteryEnergy()/1000), _car.getBatteryCapacitySpec(), (_car.getBatteryEnergy()/(_car.getBatteryCapacitySpec()*10)), _car.getRange()/1000)
@@ -66,7 +70,11 @@ class StatsViewModel : ViewModel() {
                 }
 
 
-                _errorsText.value = "Errors: \n" +
+                _errorsText.value =
+                        "App: " + _car.carPackageName + " | Version: " + _car.carPackageVer + "\n" +
+                        "Uuid: " + _car.carPackageInstallUuid + "\n" +
+                        "Plate: " + _car.carUserPlate + "\n" +
+                        "Errors: \n" +
                         _car.errorDict.entries.joinToString("\n") {
                                 (key, value) ->
                             "Car $key: " + value.replace("requires android.car.","")
@@ -79,32 +87,49 @@ class StatsViewModel : ViewModel() {
             }
         })
 
-        val carDataWebReportHandler = Handler(Looper.getMainLooper())
-        carDataWebReportHandler.post(object : Runnable {
+        val carDataWebReportSlowHandler = Handler(Looper.getMainLooper())
+        carDataWebReportSlowHandler.post(object : Runnable {
             override fun run() {
 
                 val statsUrl = "https://data.bbbeton.de/api/carstats/test"
 
+                 fun round(f:Float, decimals:Int) : String {
+                     val decimalFormatSymbols = DecimalFormatSymbols.getInstance()
+                     decimalFormatSymbols.decimalSeparator = '.'
+
+                     var pattern = "0."
+                     for (i in 0 until decimals) {
+                         pattern += '0'
+                     }
+
+                     return DecimalFormat(pattern, decimalFormatSymbols).format(f)
+                 }
+
                 val statsData = JSONObject(
                     mutableMapOf(
-                        "speed" to "%.1f".format((_car.getSpeed() * `kmh-per-ms`)),
-                        "battery" to "%.2f".format(_car.getBatteryEnergy() / 1000f),
-                        "soc" to "%.2f".format(_car.getBatteryEnergy() / (_car.getBatteryCapacitySpec() * 10f)),
-                        "range" to "%.2f".format(_car.getRange() / 1000f),
-                        "temperature" to "%.1f".format(_car.getTemperatureEnv()),
-                        "gps-lat" to "%.1f".format(_gps.latitude),
-                        "gps-long" to "%.6f".format(_gps.longitude),
-                        "gps-speed" to "%.6f".format(_gps.speed),
+                        "speed" to round(_car.getSpeed() * `kmh-per-ms`, 1),
+                        "battery" to  round(_car.getBatteryEnergy() / 1000f, 2),
+                        "soc" to round(_car.getBatteryEnergy() / (_car.getBatteryCapacitySpec() * 10f),2),
+                        "range" to  round(_car.getRange() / 1000f, 2),
+                        "temperature" to  round(_car.getTemperatureEnv(), 1),
+
+                        "sensor-ambient" to  round(_sensors.sensorTemperatureAmbient, 1),
+                        "sensor-light" to  round(_sensors.sensorLight, 0),
+
+                        "gps-lat" to  round(_gps.latitude.toFloat(), 6),
+                        "gps-long" to  round(_gps.longitude.toFloat(), 6),
+                        "gps-speed" to  round(_gps.speed, 1),
                 ) as Map<String, String>)
 
 
-                statsData.put("car-android-id", _car.carAndroidId)
+                statsData.put("car-package-install-uuid", _car.carPackageInstallUuid)
                 statsData.put("car-package-name", _car.carPackageName)
                 statsData.put("car-package-version", _car.carPackageVer)
 
                 statsData.put("car-info-make", _car.carInfoMake)
                 statsData.put("car-info-model", _car.carInfoModel)
                 statsData.put("car-info-year", _car.carInfoMYear)
+                statsData.put("car-user-plate", _car.carUserPlate)
 
 
                 Thread(Runnable {
@@ -115,7 +140,47 @@ class StatsViewModel : ViewModel() {
                     }
                 }).start()
 
-                carDataWebReportHandler.postDelayed(this, uploadDelay)
+                carDataWebReportSlowHandler.postDelayed(this, uploadSlowDelay)
+            }})
+
+        val carDataWebReportFastHandler = Handler(Looper.getMainLooper())
+        carDataWebReportFastHandler.post(object : Runnable {
+            override fun run() {
+
+                val statsUrl = "https://data.bbbeton.de/api/carstats/test"
+
+                fun round(f:Float, decimals:Int) : String {
+                    val decimalFormatSymbols = DecimalFormatSymbols.getInstance()
+                    decimalFormatSymbols.decimalSeparator = '.'
+
+                    var pattern = "0."
+                    for (i in 0 until decimals) {
+                        pattern += '0'
+                    }
+
+                    return DecimalFormat(pattern, decimalFormatSymbols).format(f)
+                }
+
+                val statsData = JSONObject(
+                    mutableMapOf(
+                        "speed" to round(_car.getSpeed() * `kmh-per-ms`, 1),
+                        "gps-speed" to  round(_gps.speed, 1),
+                    ) as Map<String, String>)
+
+
+                statsData.put("car-package-install-uuid", _car.carPackageInstallUuid)
+                statsData.put("car-user-plate", _car.carUserPlate)
+
+
+                Thread(Runnable {
+                    try {
+                        StatsWebReporter.sendStats(statsUrl, statsData.toString(4))
+                    } catch (e: Exception) {
+                        _car.errorDict[1] = e.message.toString()
+                    }
+                }).start()
+
+                carDataWebReportSlowHandler.postDelayed(this, uploadFastDelay)
             }})
     }
 

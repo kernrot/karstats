@@ -3,7 +3,6 @@ package de.kernrot.carstats.automotive
 import android.location.Location
 import android.location.LocationListener
 
-
 class GpsWrapper constructor() : LocationListener {
     var longitude = 0.0
         get() = field
@@ -15,6 +14,7 @@ class GpsWrapper constructor() : LocationListener {
         get() = field
     var speedAccuracy = 0.0f
         get() = field
+
     init {
         // TODO Auto-generated constructor stub
     }

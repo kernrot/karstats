@@ -1,10 +1,11 @@
 package de.kernrot.carstats
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Bundle
-import android.util.Log
 import android.view.Menu
 import android.widget.TextView
 import androidx.activity.viewModels
@@ -25,10 +26,14 @@ import de.kernrot.carstats.automotive.GpsWrapper
 import de.kernrot.carstats.automotive.SensorWrapper
 import de.kernrot.carstats.databinding.ActivityMainBinding
 import de.kernrot.carstats.ui.stats.StatsViewModel
+import java.util.Date
+import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
     private lateinit var appBarConfiguration: AppBarConfiguration
     private lateinit var binding: ActivityMainBinding
+
+    private lateinit var preference : SharedPreferences
 
     private val statsViewModel: StatsViewModel by viewModels()
 
@@ -39,6 +44,16 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         requestAllPermissions()
+
+        preference = applicationContext.getSharedPreferences("CarStats", Context.MODE_PRIVATE)
+        val uuid = preference.getString("uuid", "")
+        if(uuid == "")
+        {
+            val e = preference.edit()
+            e.putString("uuid", UUID.randomUUID().toString())
+            e.apply()
+            e.commit()
+        }
 
         statsViewModel.emitCar(CarWrapper(applicationContext))
         statsViewModel.emitSensors(SensorWrapper(applicationContext))
