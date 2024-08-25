@@ -6,11 +6,16 @@ import java.net.URL
 import java.net.URI
 import java.net.URLEncoder
 import javax.net.ssl.HttpsURLConnection
+import kotlin.time.TimeSource
 
 class StatsWebReporter {
     companion object {
 
         fun sendStats(url: String, statsJson: String) : String {
+
+            val timeSource = TimeSource.Monotonic
+            val start = timeSource.markNow()
+
 
             // build connection + post request
             val destUrl = URL(url)
@@ -31,7 +36,10 @@ class StatsWebReporter {
             wr.flush()
             wr.close()
 
-            return conn.responseCode.toString() + ": " + conn.responseMessage
+            val finish = timeSource.markNow()
+            val dur = (finish-start).inWholeMilliseconds
+
+            return "($dur ms) " + conn.responseCode.toString() + conn.responseMessage
         }
     }
 }
