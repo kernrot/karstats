@@ -20,7 +20,7 @@ class StatsViewModel : ViewModel() {
 
     private val updateDelay: Long = 20
 
-    private val uploadFastDelay: Long = 100
+    private val uploadFastDelay: Long = 500
     private val uploadSlowDelay: Long = 10000
 
     val `kmh-per-ms` = 3.6f
@@ -29,6 +29,12 @@ class StatsViewModel : ViewModel() {
     val spinner = "⣾⣽⣻⢿⡿⣟⣯⣷".reversed()
 
     var lastGet = LocalDateTime.now()
+
+    private val webReportSlow = Handler(Looper.getMainLooper())
+    private val webReportFast = Handler(Looper.getMainLooper())
+
+    private lateinit var webReportSlowThread : Thread
+    private lateinit var webReportFastThread : Thread
 
     init {
         val carDataUpdateHandler = Handler(Looper.getMainLooper())
@@ -66,7 +72,7 @@ class StatsViewModel : ViewModel() {
                     _rightText.value = "%.1f km/h".format(_gps.speed*`kmh-per-ms`)
                 }
                 catch (e: Exception) {
-                    _car.errorDict[0] = e.message.toString()
+                    _car.statusDict[0] = e.message.toString()
                 }
 
 
@@ -74,8 +80,8 @@ class StatsViewModel : ViewModel() {
                         "App: " + _car.carPackageName + " | Version: " + _car.carPackageVer + "\n" +
                         "Uuid: " + _car.carPackageInstallUuid + "\n" +
                         "Plate: " + _car.carUserPlate + "\n" +
-                        "Errors: \n" +
-                        _car.errorDict.entries.joinToString("\n") {
+                        "Status: \n" +
+                        _car.statusDict.entries.joinToString("\n") {
                                 (key, value) ->
                             "Car $key: " + value.replace("requires android.car.","")
                         }
@@ -87,8 +93,8 @@ class StatsViewModel : ViewModel() {
             }
         })
 
-        val carDataWebReportSlowHandler = Handler(Looper.getMainLooper())
-        carDataWebReportSlowHandler.post(object : Runnable {
+
+        webReportSlow.post(object : Runnable {
             override fun run() {
 
                 val statsUrl = "https://data.bbbeton.de/api/carstats/test"
@@ -132,19 +138,25 @@ class StatsViewModel : ViewModel() {
                 statsData.put("car-user-plate", _car.carUserPlate)
 
 
-                Thread(Runnable {
-                    try {
-                        StatsWebReporter.sendStats(statsUrl, statsData.toString(4))
-                    } catch (e: Exception) {
-                        _car.errorDict[1] = e.message.toString()
+                if(::webReportSlowThread.isInitialized && webReportSlowThread.isAlive) {
+                    webReportSlowThread.interrupt()
+                }
+                else {
+                    webReportSlowThread = Thread {
+                        try {
+                            val result = StatsWebReporter.sendStats(statsUrl, statsData.toString(4))
+                            _car.statusDict[3] = "webReportSlowThread $result"
+                        } catch (e: Exception) {
+                            _car.statusDict[3] = "webReportSlowThread " + e.message.toString()
+                        }
                     }
-                }).start()
+                    webReportSlowThread.start()
+                }
 
-                carDataWebReportSlowHandler.postDelayed(this, uploadSlowDelay)
+                webReportSlow.postDelayed(this, uploadSlowDelay)
             }})
 
-        val carDataWebReportFastHandler = Handler(Looper.getMainLooper())
-        carDataWebReportFastHandler.post(object : Runnable {
+        webReportFast.post(object : Runnable {
             override fun run() {
 
                 val statsUrl = "https://data.bbbeton.de/api/carstats/test"
@@ -171,16 +183,22 @@ class StatsViewModel : ViewModel() {
                 statsData.put("car-package-install-uuid", _car.carPackageInstallUuid)
                 statsData.put("car-user-plate", _car.carUserPlate)
 
-
-                Thread(Runnable {
-                    try {
-                        StatsWebReporter.sendStats(statsUrl, statsData.toString(4))
-                    } catch (e: Exception) {
-                        _car.errorDict[1] = e.message.toString()
+                if(::webReportFastThread.isInitialized && webReportFastThread.isAlive) {
+                    webReportFastThread.interrupt()
+                }
+                else {
+                    webReportFastThread = Thread {
+                        try {
+                            val result = StatsWebReporter.sendStats(statsUrl, statsData.toString(4))
+                            _car.statusDict[2] = "webReportFastThread $result"
+                        } catch (e: Exception) {
+                            _car.statusDict[2] = "webReportFastThread " + e.message.toString()
+                        }
                     }
-                }).start()
+                    webReportFastThread.start()
+                }
 
-                carDataWebReportSlowHandler.postDelayed(this, uploadFastDelay)
+                webReportSlow.postDelayed(this, uploadFastDelay)
             }})
     }
 

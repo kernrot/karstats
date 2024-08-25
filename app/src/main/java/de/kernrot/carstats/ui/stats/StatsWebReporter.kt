@@ -10,7 +10,7 @@ import javax.net.ssl.HttpsURLConnection
 class StatsWebReporter {
     companion object {
 
-        fun sendStats(url: String, statsJson: String) {
+        fun sendStats(url: String, statsJson: String) : String {
 
             // build connection + post request
             val destUrl = URL(url)
@@ -31,12 +31,7 @@ class StatsWebReporter {
             wr.flush()
             wr.close()
 
-            // for debugging
-            val responseCode = conn.responseCode
-            println("\nSending 'POST' request to URL : $url")
-            println("Post parameters : $statsJson")
-            println("Response Code : $responseCode")
-
+            return conn.responseCode.toString() + ": " + conn.responseMessage
         }
     }
 }

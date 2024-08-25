@@ -41,7 +41,7 @@ class CarWrapper(context: Context) {
                 carInfoFuelType = getIntArrayProperty(VehiclePropertyIds.INFO_FUEL_TYPE)
                 carInfo = true
             } catch (e: Exception) {
-                errorDict[0] = e.message.toString()
+                statusDict[0] = e.message.toString()
             }
         }
 
@@ -53,7 +53,7 @@ class CarWrapper(context: Context) {
             )
             return info.joinToString(separator = " | ")
     }
-    val errorDict: MutableMap<Int, String> = mutableMapOf()
+    val statusDict: MutableMap<Int, String> = mutableMapOf()
 
     init {
 
@@ -81,7 +81,7 @@ class CarWrapper(context: Context) {
         return try {
             carPropertyManager.getFloatProperty(propertyId, areaId)
         } catch  (e: Exception) {
-            errorDict[propertyId] = e.message.toString()
+            statusDict[propertyId] = e.message.toString()
             NaN // propertyId.toFloat()
         }
     }
@@ -92,7 +92,7 @@ class CarWrapper(context: Context) {
         return try {
             carPropertyManager.getProperty<String>(propertyId, areaId).value as String
         } catch (e: Exception) {
-            errorDict[propertyId] = e.message.toString()
+            statusDict[propertyId] = e.message.toString()
             return "carString $propertyId"
         }
     }
@@ -101,7 +101,7 @@ class CarWrapper(context: Context) {
         return try {
             getFloatProperty(VehiclePropertyIds.PERF_VEHICLE_SPEED)
         } catch (e: Exception) {
-            errorDict[VehiclePropertyIds.PERF_VEHICLE_SPEED] = e.message.toString()
+            statusDict[VehiclePropertyIds.PERF_VEHICLE_SPEED] = e.message.toString()
             NaN
         }
     }
@@ -110,7 +110,7 @@ class CarWrapper(context: Context) {
         return try {
             getFloatProperty(VehiclePropertyIds.PERF_VEHICLE_SPEED_DISPLAY)
         } catch (e: Exception) {
-            errorDict[VehiclePropertyIds.PERF_VEHICLE_SPEED_DISPLAY] = e.message.toString()
+            statusDict[VehiclePropertyIds.PERF_VEHICLE_SPEED_DISPLAY] = e.message.toString()
             NaN
         }
     }
