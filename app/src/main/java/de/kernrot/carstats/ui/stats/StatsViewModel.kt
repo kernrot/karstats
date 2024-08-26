@@ -9,8 +9,6 @@ import de.kernrot.carstats.automotive.CarWrapper
 import de.kernrot.carstats.automotive.GpsWrapper
 import de.kernrot.carstats.automotive.SensorWrapper
 import org.json.JSONObject
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -85,7 +83,8 @@ class StatsViewModel : ViewModel() {
                         _car.statusDict.entries.joinToString("\n") {
                                 (key, value) ->
                             "[$key] " + value.replace("requires android.car.","")
-                        }
+                        } +
+                                "\n" + _sensors.getActiveSensors()
 
 
 
@@ -167,6 +166,11 @@ class StatsViewModel : ViewModel() {
                 statsData.put("gpsLong", round(gps.longitude.toFloat(), 6))
                 statsData.put("gpsLocationAccuracy", round(gps.locationAccuracy, 6))
             }
+
+            var sensorsList = _sensors.getActiveSensors()
+            statsData.put("sensors-active", sensorsList)
+
+            statsData.put("sensors", _sensors.sensorsList.joinToString("\n",) { "["+it.type+"] "+it.vendor+" | "+ it.name })
         }
 
         return statsData
