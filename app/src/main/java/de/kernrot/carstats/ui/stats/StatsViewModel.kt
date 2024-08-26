@@ -15,8 +15,6 @@ import java.time.format.DateTimeFormatter
 
 private const val KMH_PER_MS = 3.6f
 private const val MPH_PER_MS = 2.2369363f
-private const val BATTERY_CAPACITY_FACTOR = 10f
-private const val DISTANCE_FACTOR = 1000f
 
 class StatsViewModel : ViewModel() {
 
@@ -25,9 +23,14 @@ class StatsViewModel : ViewModel() {
 
     private val uploadDelay: Long = 500
     private val uploadFullEvery: Int = 20
+
     private var _uploadCounter = 0
 
-    val spinner = "⣾⣽⣻⢿⡿⣟⣯⣷".reversed()
+    val spinner8Bits = "⣷⣯⣟⡿⢿⣻⣽⣾"
+    val spinner192Bits = "⡀⡁⡂⡃⡄⡅⡆⡇⡈⡉⡊⡋⡌⡍⡎⡏⡐⡑⡒⡓⡔⡕⡖⡗⡘⡙⡚⡛⡜⡝⡞⡟⡠⡡⡢⡣⡤⡥⡦⡧⡨⡩⡪⡫⡬⡭⡮⡯⡰⡱⡲⡳⡴⡵⡶⡷⡸⡹⡺⡻⡼⡽⡾⡿⢀⢁⢂⢃⢄⢅⢆⢇⢈⢉⢊⢋⢌⢍⢎⢏⢐⢑⢒⢓⢔⢕⢖⢗⢘⢙⢚⢛⢜⢝⢞⢟⢠⢡⢢⢣⢤⢥⢦⢧⢨⢩⢪⢫⢬⢭⢮⢯⢰⢱⢲⢳⢴⢵⢶⢷⢸⢹⢺⢻⢼⢽⢾⢿⣀⣁⣂⣃⣄⣅⣆⣇⣈⣉⣊⣋⣌⣍⣎⣏⣐⣑⣒⣓⣔⣕⣖⣗⣘⣙⣚⣛⣜⣝⣞⣟⣠⣡⣢⣣⣤⣥⣦⣧⣨⣩⣪⣫⣬⣭⣮⣯⣰⣱⣲⣳⣴⣵⣶⣷⣸⣹⣺⣻⣼⣽⣾⣿"
+    val spinner4Clock = "◴◷◶◵"
+    val spinner12Wave = "▁▃▄▅▆▇█▇▆▅▄▃"
+    val spinner12Lvl = "▉▊▋▌▍▎▏▎▍▌▋▊▉"
 
     var lastGet = LocalDateTime.now()
 
@@ -43,20 +46,18 @@ class StatsViewModel : ViewModel() {
                 val now = LocalDateTime.now()
                 val timeDiff = Duration.between(lastGet,now).toMillis()
                 _timeText.value = " \uD83D\uDD51 " + arrayOf(
-                        now.format(DateTimeFormatter.ofPattern("dd.MM.yy")),
-                        //spinner[(_updateCounter/8)%8],
-                        now.format(DateTimeFormatter.ofPattern("HH:mm:ss")),
-                        //spinner[(_updateCounter)%8],
-                        //" %sms (%.0ffps)".format( timeDiff, (1000.0f/timeDiff))
-                ).joinToString(" | ")
+                    now.format(DateTimeFormatter.ofPattern("dd.MM.yy")),
+                    now.format(DateTimeFormatter.ofPattern("HH:mm:ss")),
+                ).joinToString(" | ") +
+                        "\uD83C\uDF21%.1f°C".format(_car.getTemperatureEnv())
 
                 try {
 
                     _carInfoText.value = " \uD83D\uDE97 "+_car.getVehicleInfo()+ " | " + _car.getVehicleState()
-                    _carStatusText.value = " \uD83C\uDF21 %.1f°C | %.1f°C | %.0f lx".format(_car.getTemperatureEnv(), _sensors.sensorTemperatureAmbient, _sensors.sensorLight)
+                    _carStatusText.value = " ☕ " + _car.carPackageName + " | " + _car.carPackageVer // version and test for now further use tbd.
 
-                    _chargeText.value = " \uD83D\uDD0B %.1f/%.1f kWh (%.1f%%) | Range %.0f km".format(
-                        (_car.getBatteryEnergy()/1000), _car.getBatteryCapacitySpec(), (_car.getBatteryEnergy()/(_car.getBatteryCapacitySpec()*10)), _car.getRange()/1000)
+                    _chargeText.value = " \uD83D\uDD0B %.3f/%.1f kWh (%.2f %%) | Range %.0f km".format(
+                        _car.getBatteryEnergy(), _car.getBatteryCapacitySpec(), (_car.getBatteryEnergy()/(_car.getBatteryCapacitySpec()))*100, _car.getRange())
 
                     val speedMetersPerSecond = _car.getSpeed()
                     val speedKilometersPerHour = speedMetersPerSecond * KMH_PER_MS
@@ -142,9 +143,9 @@ class StatsViewModel : ViewModel() {
 
         if(!fast) {
             // CarInfo
-            statsData.put("battery", round(car.getBatteryEnergy() / DISTANCE_FACTOR, 2))
-            statsData.put("soc", round(car.getBatteryEnergy() / (car.getBatteryCapacitySpec() * BATTERY_CAPACITY_FACTOR),2))
-            statsData.put("range", round(car.getRange() / DISTANCE_FACTOR, 2))
+            statsData.put("battery", round(car.getBatteryEnergy(), 3))
+            statsData.put("soc", round(car.getBatteryEnergy() / (car.getBatteryCapacitySpec()*100),4))
+            statsData.put("range", round(car.getRange(), 2))
             statsData.put("temperature", round(car.getTemperatureEnv(), 1))
 
             // Sensor data

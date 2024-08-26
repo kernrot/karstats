@@ -10,6 +10,8 @@ import android.car.hardware.property.CarPropertyManager
 import android.content.Context
 import kotlin.Float.Companion.NaN
 
+private const val FACTOR_KILO = 1000f
+
 class CarWrapper(context: Context) {
 
     companion object {
@@ -123,24 +125,28 @@ class CarWrapper(context: Context) {
         return getFloatProperty(VehiclePropertyIds.HVAC_TEMPERATURE_SET) // HVAC_TEMPERATURE_SET,HVAC_TEMPERATURE_CURRENT always zero
     }
 
+
+    /**
+     * Retrieves the current battery charge of the vehicle in kWh.
+     */
     fun getBatteryEnergy(): Float {
-        return getFloatProperty(VehiclePropertyIds.EV_BATTERY_LEVEL)
+        return getFloatProperty(VehiclePropertyIds.EV_BATTERY_LEVEL)/FACTOR_KILO
     }
 
-    fun getBatteryCapacitySpec(): Float { // nominal battery capacity from when the vehicle was new
-        return getFloatProperty(VehiclePropertyIds.INFO_EV_BATTERY_CAPACITY)/1000 // EV_BATTERY_CAPACITY always zero
+    /**
+     * Retrieves the battery capacity of the vehicle in kWh. - INFO_EV_BATTERY_CAPACITY
+     * // EV_CURRENT_BATTERY_CAPACITY   always zero
+     * // EV_BATTERY_CAPACITY           always zero
+     */
+    fun getBatteryCapacitySpec(): Float {
+        return getFloatProperty(VehiclePropertyIds.INFO_EV_BATTERY_CAPACITY)/FACTOR_KILO
     }
 
-    fun getBatteryCapacityNow(): Float { // captures the real-time battery capacity taking into account factors such as battery aging and temperature dependency
-        return getFloatProperty(VehiclePropertyIds.EV_CURRENT_BATTERY_CAPACITY)/1000 // EV_CURRENT_BATTERY_CAPACITY always zero
-    }
-
-    fun getBatteryCharge(): Float {
-        return getFloatProperty(VehiclePropertyIds.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE) // EV_BATTERY_CAPACITY always zero
-    }
-
+    /**
+     * Retrieves the remaining range of the vehicle in kilometers.
+    */
     fun getRange(): Float {
-        return getFloatProperty(VehiclePropertyIds.RANGE_REMAINING)
+        return getFloatProperty(VehiclePropertyIds.RANGE_REMAINING)/FACTOR_KILO
     }
 
     fun getIgnitionState(): String {
