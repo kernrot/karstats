@@ -13,13 +13,10 @@ class SensorWrapper(context: Context) : SensorEventListener {
         private lateinit var sensorsManager: SensorManager
     }
 
-    fun getActiveSensors(): String {
-        return sensorsActive.entries.joinToString("\n") {
-                (key, value) ->"$key | " + value
-        }
-    }
-    private val sensorsActive = hashMapOf<String, String>()
-    public lateinit var sensorsList : List<Sensor>
+    lateinit var sensorsList : List<Sensor>
+
+    val sensorsActive = hashMapOf<String, String>()
+
 
     var sensorTemperatureAmbient : Float = 0.0f
     var sensorLight : Float = 0.0f
@@ -27,12 +24,10 @@ class SensorWrapper(context: Context) : SensorEventListener {
     init {
         sensorsManager = context.getSystemService(SENSOR_SERVICE) as SensorManager
 
-        sensorsList = sensorsManager.getSensorList(Sensor.TYPE_ALL).sortedBy { it.type }
-        /*
-                sensorsList.forEach { sensor ->
-                    sensorsManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-                }
-        */
+        sensorsList = sensorsManager.getSensorList(Sensor.TYPE_ALL).filter { !it.name.lowercase().contains("uncalibrated") } .sortedBy { it.type }
+        sensorsList.forEach { sensor ->
+            sensorsManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        }
 
         sensorsManager.registerListener(this, sensorsManager.getDefaultSensor(Sensor.TYPE_LIGHT), SensorManager.SENSOR_DELAY_NORMAL)
         sensorsManager.registerListener(this, sensorsManager.getDefaultSensor(Sensor.TYPE_PRESSURE), SensorManager.SENSOR_DELAY_NORMAL)
@@ -64,9 +59,7 @@ class SensorWrapper(context: Context) : SensorEventListener {
         }
     }
 
-
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-        val acc = accuracy
+        // "Not yet implemented"
     }
-
 }

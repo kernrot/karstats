@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.location.LocationManager
 import android.os.Bundle
 import android.view.Menu
 import android.widget.TextView
@@ -25,8 +24,8 @@ import de.kernrot.carstats.automotive.CarWrapper
 import de.kernrot.carstats.automotive.GpsWrapper
 import de.kernrot.carstats.automotive.SensorWrapper
 import de.kernrot.carstats.databinding.ActivityMainBinding
+import de.kernrot.carstats.ui.details.DetailsViewModel
 import de.kernrot.carstats.ui.stats.StatsViewModel
-import java.util.Date
 import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
@@ -36,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var preference : SharedPreferences
 
     private val statsViewModel: StatsViewModel by viewModels()
+    private val detailsViewModel: DetailsViewModel by viewModels()
 
     private val permissionsDict: MutableMap<Int, String> = mutableMapOf()
 
@@ -44,6 +44,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         requestAllPermissions()
+
+        // init settings
 
         preference = applicationContext.getSharedPreferences("CarStats", Context.MODE_PRIVATE)
         val uuid = preference.getString("uuid", "")
@@ -55,41 +57,29 @@ class MainActivity : AppCompatActivity() {
             e.commit()
         }
 
-        statsViewModel.emitCar(CarWrapper(applicationContext))
-        statsViewModel.emitSensors(SensorWrapper(applicationContext))
+        // create data wrappers
+        val car = CarWrapper(applicationContext);
+        val sensors = SensorWrapper(applicationContext)
+        val gps = GpsWrapper(applicationContext)
 
-        val gpsLocation = GpsWrapper()
-        val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
-        locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500, 1.0f, gpsLocation)
-        statsViewModel.emitGps(gpsLocation)
+        // init statsViewModel
+
+        statsViewModel.emitCar(car)
+        statsViewModel.emitSensors(sensors)
+        statsViewModel.emitGps(gps)
+
+        // init detailsViewModel
+        detailsViewModel.emitSensors(sensors)
+        detailsViewModel.emitCar(car)
+
+        // init bindings
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         setSupportActionBar(binding.appBarMain.toolbar)
 
-        binding.appBarMain.fab.setOnClickListener { view ->
-            run {
-                val permissionsText =
-                permissionsDict.entries.joinToString("\n") {
-                        (key, value) ->
-                    "Car $key: " + value.replace("requires android.car.","")
-                }
 
-                Snackbar.make(
-                    view,
-                    "requestAllPermissions\n$permissionsText",
-                    BaseTransientBottomBar.LENGTH_INDEFINITE)
-                    .apply {
-                        this.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.apply {
-                            maxLines = 5
-                            isSingleLine = false
-                        }
-                    }.show()
-
-                requestAllPermissions()
-            }
-        }
         val drawerLayout: DrawerLayout = binding.drawerLayout
         val navView: NavigationView = binding.navView
         val navController = findNavController(R.id.nav_host_fragment_content_main)
@@ -147,7 +137,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         // Inflate the menu; this adds items to the action bar if it is present.
-        menuInflater.inflate(R.menu.main, menu)
+        // menuInflater.inflate(R.menu.main, menu)
         return true
     }
 

@@ -56,7 +56,7 @@ class StatsViewModel : ViewModel() {
                     _carInfoText.value = " \uD83D\uDE97 "+_car.getVehicleInfo()+ " | " + _car.getVehicleState()
                     _carStatusText.value = " ☕ " + _car.carPackageName + " | " + _car.carPackageVer // version and test for now further use tbd.
 
-                    _chargeText.value = " \uD83D\uDD0B %.3f/%.1f kWh (%.2f %%) | Range %.0f km".format(
+                    _chargeText.value = " \uD83D\uDD0B %.1f/%.1f kWh (%.2f %%) | Range %.0f km".format(
                         _car.getBatteryEnergy(), _car.getBatteryCapacitySpec(), (_car.getBatteryEnergy()/(_car.getBatteryCapacitySpec()))*100, _car.getRange())
 
                     val speedMetersPerSecond = _car.getSpeed()
@@ -66,10 +66,17 @@ class StatsViewModel : ViewModel() {
                         speedMetersPerSecond, speedKilometersPerHour, speedMilesPerHour
                     )
 
-                    _gpsText.value = " \uD83D\uDCE1 %.2f;%.2f (±%.1fm) | %.1f (±%.1f) km/h".format(_gps.latitude, _gps.longitude, _gps.locationAccuracy, _gps.speed*KMH_PER_MS, _gps.speedAccuracy *KMH_PER_MS )
+                    _gpsText.value = " \uD83D\uDCE1 %.2f;%.2f (±%.1fm) | %.1f m (alt) | %.1f (±%.1f) km/h | %s"
+                        .format(_gps.latitude, _gps.longitude, _gps.locationAccuracy, _gps.altitude,
+                                _gps.speed*KMH_PER_MS, _gps.speedAccuracy *KMH_PER_MS,
+                                _gps.time.format(DateTimeFormatter.ofPattern("HH:mm:ss")))
 
                     _leftText.value = "%.1f km/h".format(_car.getSpeed()* KMH_PER_MS)
-                    _rightText.value = "%.1f km/h".format(_gps.speed*KMH_PER_MS)
+
+                    if(Duration.between(_gps.changed,now).toMillis() < 1000)
+                        _rightText.value = "%.1f km/h".format(_gps.speed*KMH_PER_MS)
+                    else
+                        _rightText.value = "-.- km/h"
                 }
                 catch (e: Exception) {
                     _car.statusDict[0] = e.message.toString()
@@ -82,10 +89,8 @@ class StatsViewModel : ViewModel() {
                         "Plate: " + _car.carUserPlate + "\n" +
                         "Status: \n" +
                         _car.statusDict.entries.joinToString("\n") {
-                                (key, value) ->
-                            "[$key] " + value.replace("requires android.car.","")
-                        } +
-                                "\n" + _sensors.getActiveSensors()
+                            (key, value) -> "[$key] " + value.replace("requires android.car.","")
+                        }
 
 
 
@@ -98,11 +103,9 @@ class StatsViewModel : ViewModel() {
             override fun run() {
 
                 val statsUrl = "https://data.bbbeton.de/api/carstats/test"
+                val statsFull = (_uploadCounter%uploadFullEvery)!=0 // interval of short and long status reports
 
-                var statsFull = (_uploadCounter%uploadFullEvery)!=0
                 val statsData = createStatsData(_car, _sensors, _gps, statsFull)
-
-                var fullEvery = uploadDelay*uploadFullEvery
 
                 if(::webReportThread.isInitialized && webReportThread.isAlive) {
                     _car.statusDict[2] = "webReportCall waiting"
@@ -113,16 +116,16 @@ class StatsViewModel : ViewModel() {
                     _car.statusDict[2] = "webReportCall running"
                     webReportThread = Thread {
 
-                        val result = try {
-                            StatsWebReporter.sendStats(statsUrl, statsData.toString(4))
+                        try {
+                            val result =  StatsWebReporter.sendStats(statsUrl, statsData.toString())
+                            if(statsFull)
+                                _car.statusDict[3] = "webReport Fast $result"
+                            else
+                                _car.statusDict[3] = "webReport Full $result"
                         } catch (e: Exception) {
-                            e.message.toString()
                             _car.statusDict[4] = "webReport Error " + e.message.toString()
                         }
-                        if(statsFull)
-                            _car.statusDict[3] = "webReport Fast $result"
-                        else
-                            _car.statusDict[3] = "webReport Full $result"
+
                     }
                     webReportThread.start()
                 }
@@ -143,9 +146,9 @@ class StatsViewModel : ViewModel() {
 
         if(!fast) {
             // CarInfo
-            statsData.put("battery", round(car.getBatteryEnergy(), 3))
-            statsData.put("soc", round(car.getBatteryEnergy() / (car.getBatteryCapacitySpec()*100),4))
-            statsData.put("range", round(car.getRange(), 2))
+            statsData.put("battery", round(car.getBatteryEnergy(), 1))
+            statsData.put("soc", round(car.getBatteryEnergy() / (car.getBatteryCapacitySpec()*100),1))
+            statsData.put("range", round(car.getRange(), 1))
             statsData.put("temperature", round(car.getTemperatureEnv(), 1))
 
             // Sensor data
@@ -165,13 +168,14 @@ class StatsViewModel : ViewModel() {
             if(gps.locationAccuracy < 5) {
                 statsData.put("gpsLat", round(gps.latitude.toFloat(), 6))
                 statsData.put("gpsLong", round(gps.longitude.toFloat(), 6))
+                statsData.put("gpsAlt", round(gps.altitude.toFloat(), 2))
                 statsData.put("gpsLocationAccuracy", round(gps.locationAccuracy, 6))
             }
 
-            var sensorsList = _sensors.getActiveSensors()
-            statsData.put("sensors-active", sensorsList)
-
-            statsData.put("sensors", _sensors.sensorsList.joinToString("\n",) { "["+it.type+"] "+it.vendor+" | "+ it.name })
+            statsData.put("sensors-active", _sensors.sensorsActive.entries
+                .joinToString("\n",) { "["+it.key+"] "+it.value })
+            statsData.put("sensors", _sensors.sensorsList
+                .joinToString("\n",) { "["+it.type+"] "+it.vendor+" | "+ it.name })
         }
 
         return statsData
@@ -227,21 +231,18 @@ class StatsViewModel : ViewModel() {
     private val _errorsText = MutableLiveData<String>("Not sure if this is a car. Currently it's not!")
     val text: LiveData<String> = _errorsText
 
+    private lateinit var _car : CarWrapper
     fun emitCar(car: CarWrapper) {
         _car = car
     }
 
+    private lateinit var _sensors : SensorWrapper
     fun emitSensors(sensors: SensorWrapper) {
         _sensors = sensors
     }
 
+    private lateinit var _gps : GpsWrapper
     fun emitGps(gps: GpsWrapper) {
         _gps = gps
     }
-
-    private lateinit var _car : CarWrapper
-
-    private lateinit var _sensors : SensorWrapper
-
-    private lateinit var _gps : GpsWrapper
 }

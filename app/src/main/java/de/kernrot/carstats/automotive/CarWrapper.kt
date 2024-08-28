@@ -19,6 +19,7 @@ class CarWrapper(context: Context) {
         private lateinit var carPropertyManager: CarPropertyManager
     }
 
+    public fun getCar(): Car { return car }
 
     var carInfo = false
     var carInfoMake: String = "unknown Make"
@@ -211,7 +212,7 @@ class CarWrapper(context: Context) {
         VehicleIgnitionState.START to "START"
     )
 
-    val vehicleGearStates = mapOf(
+    private val vehicleGearStates = mapOf(
         VehicleGear.GEAR_UNKNOWN to "unknown",VehicleGear.GEAR_NEUTRAL to "neutral",
         VehicleGear.GEAR_REVERSE to "reverse",
         VehicleGear.GEAR_PARK to "park",
