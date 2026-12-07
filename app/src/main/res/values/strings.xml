@@ -1,13 +1,16 @@
 <resources>
-    <string name="app_name">CarStats</string>
+    <string name="app_name">KarStats</string>
     <string name="navigation_drawer_open">Open navigation drawer</string>
     <string name="navigation_drawer_close">Close navigation drawer</string>
-    <string name="nav_header_title">CarStats</string>
+    <string name="nav_header_title">KarStats</string>
     <string name="nav_header_subtitle">carstats@kernrot.de</string>
     <string name="nav_header_desc">Navigation header</string>
 
-    <string name="menu_stats">Stats</string>
+    <string name="menu_stats">Diag</string>
+    <string name="menu_car">Car</string>
     <string name="menu_details">Details</string>
+    <string name="menu_log">Log</string>
+    <string name="menu_camera">Camera</string>
     <string name="menu_settings">Settings</string>
     <string name="send_mail">Send Mail</string>
 </resources>

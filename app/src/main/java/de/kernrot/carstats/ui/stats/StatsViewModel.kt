@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import de.kernrot.carstats.AppPreferences
 import de.kernrot.carstats.automotive.CarWrapper
 import de.kernrot.carstats.automotive.GpsWrapper
 import de.kernrot.carstats.automotive.SensorWrapper
@@ -102,8 +103,14 @@ class StatsViewModel : ViewModel() {
         webReport.post(object : Runnable {
             override fun run() {
 
-                val statsUrl = "https://data.bbbeton.de/api/carstats/test"
+                val statsUrl = endpointUrlProvider()
                 val statsFull = (_uploadCounter%uploadFullEvery)!=0 // interval of short and long status reports
+
+                if (statsUrl.isBlank()) {
+                    _car.statusDict[2] = "webReport disabled (empty URL)"
+                    webReport.postDelayed(this, uploadDelay)
+                    return
+                }
 
                 val statsData = createStatsData(_car, _sensors, _gps, statsFull)
 
@@ -244,5 +251,11 @@ class StatsViewModel : ViewModel() {
     private lateinit var _gps : GpsWrapper
     fun emitGps(gps: GpsWrapper) {
         _gps = gps
+    }
+
+    @Volatile
+    private var endpointUrlProvider: () -> String = { AppPreferences.DEFAULT_ENDPOINT_URL }
+    fun emitEndpointUrlProvider(provider: () -> String) {
+        endpointUrlProvider = provider
     }
 }

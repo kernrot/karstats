@@ -1,25 +1,203 @@
 package de.kernrot.carstats.automotive
 
 import android.car.Car
+import android.car.EvConnectorType
 import android.car.FuelType
+import android.car.VehicleAreaWheel
 import android.car.VehicleGear
 import android.car.VehicleIgnitionState
 import android.car.VehiclePropertyIds
+import android.car.VehicleUnit
+import android.car.hardware.CarPropertyConfig
 import android.car.hardware.CarPropertyValue
 import android.car.hardware.property.CarPropertyManager
 import android.content.Context
+import android.os.Build
+import android.util.ArraySet
 import kotlin.Float.Companion.NaN
 
 private const val FACTOR_KILO = 1000f
 
+data class ReadableCarProperty(
+    val propertyId: Int,
+    val name: String,
+    val areaId: Int,
+    val value: String,
+    val typeName: String,
+)
+
 class CarWrapper(context: Context) {
 
     companion object {
-        private lateinit var car: Car
-        private lateinit var carPropertyManager: CarPropertyManager
+        private var car: Car? = null
+        private var carPropertyManager: CarPropertyManager? = null
     }
 
-    public fun getCar(): Car { return car }
+    public fun getCar(): Car? { return car }
+
+    fun getPropertyManagerOrNull(): CarPropertyManager? {
+        return carPropertyManager
+    }
+
+    fun getInstantaneousPowerKw(): Float? {
+        val manager = carPropertyManager ?: return null
+        return try {
+            val rawMw = manager.getFloatProperty(
+                VehiclePropertyIds.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE,
+                0
+            )
+            if (rawMw.isFinite()) rawMw / 1_000_000f else null
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun isChargePortConnected(): Boolean? {
+        val manager = carPropertyManager ?: return null
+        return try {
+            manager.getBooleanProperty(VehiclePropertyIds.EV_CHARGE_PORT_CONNECTED, 0)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun isDistanceUnitMiles(): Boolean {
+        val manager = carPropertyManager ?: return false
+        return try {
+            manager.getIntProperty(VehiclePropertyIds.DISTANCE_DISPLAY_UNITS, 0) == VehicleUnit.MILE
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun getIgnitionStateCode(): Int? {
+        val manager = carPropertyManager ?: return null
+        return try {
+            manager.getIntProperty(VehiclePropertyIds.IGNITION_STATE, 0)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun getGearCode(): Int? {
+        val manager = carPropertyManager ?: return null
+        return try {
+            manager.getIntProperty(VehiclePropertyIds.GEAR_SELECTION, 0)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun getGearLabel(code: Int?): String {
+        if (code == null) return "—"
+        return vehicleGearStates[code]?.uppercase() ?: "UNKNOWN"
+    }
+
+    fun getIgnitionLabel(code: Int?): String {
+        if (code == null) return "—"
+        return vehicleIgnitionStates[code] ?: "UNKNOWN"
+    }
+
+    fun getFuelTypeSummary(): String {
+        return try {
+            val indices = getIntArrayProperty(VehiclePropertyIds.INFO_FUEL_TYPE)
+            val labels = getFuelTypesFromIndices(indices)
+            labels.ifBlank { "—" }
+        } catch (_: Exception) {
+            "—"
+        }
+    }
+
+    fun getEvConnectorTypesSummary(): String {
+        return try {
+            val connectors = getIntArrayProperty(VehiclePropertyIds.INFO_EV_CONNECTOR_TYPE)
+            val labels = connectors.toList().mapNotNull { evConnectorTypes[it] }
+            if (labels.isEmpty()) "—" else labels.joinToString(", ")
+        } catch (_: Exception) {
+            "—"
+        }
+    }
+
+    fun getDimensionsAndWeightSummary(): String? {
+        val parts = mutableListOf<String>()
+        try {
+            val dims = getIntArrayProperty(VehiclePropertyIds.INFO_EXTERIOR_DIMENSIONS)
+            // AAOS order (mm): [0] height, [1] length, [2] width
+            val lengthMm = dims.getOrNull(1)?.takeIf { it > 0 }
+            val widthMm = dims.getOrNull(2)?.takeIf { it > 0 }
+            val heightMm = dims.getOrNull(0)?.takeIf { it > 0 }
+            if (lengthMm != null) parts.add("L %.2f m".format(lengthMm / 1000.0))
+            if (widthMm != null) parts.add("B %.2f m".format(widthMm / 1000.0))
+            if (heightMm != null) parts.add("H %.2f m".format(heightMm / 1000.0))
+        } catch (_: Exception) {
+        }
+
+        try {
+            val weightKg = getIntProperty(VehiclePropertyIds.VEHICLE_CURB_WEIGHT)
+            if (weightKg > 0) {
+                parts.add("$weightKg kg")
+            }
+        } catch (_: Exception) {
+        }
+
+        return if (parts.isEmpty()) null else parts.joinToString(" · ")
+    }
+
+    fun getTirePressureSummary(): String? {
+        val manager = getPropertyManagerOrNull() ?: return null
+        val displayUnit = try {
+            manager.getIntProperty(VehiclePropertyIds.TIRE_PRESSURE_DISPLAY_UNITS, 0)
+        } catch (_: Exception) {
+            VehicleUnit.BAR
+        }
+
+        fun formatPressure(kpa: Float): String {
+            return when (displayUnit) {
+                VehicleUnit.PSI -> "%.1f psi".format(kpa * 0.1450377f)
+                VehicleUnit.KILOPASCAL -> "%.0f kPa".format(kpa)
+                else -> "%.2f bar".format(kpa / 100f)
+            }
+        }
+
+        val wheels = listOf(
+            VehicleAreaWheel.WHEEL_LEFT_FRONT to "VL",
+            VehicleAreaWheel.WHEEL_RIGHT_FRONT to "VR",
+            VehicleAreaWheel.WHEEL_LEFT_REAR to "HL",
+            VehicleAreaWheel.WHEEL_RIGHT_REAR to "HR",
+        )
+
+        val parts = mutableListOf<String>()
+        for ((areaId, label) in wheels) {
+            try {
+                val kpa = manager.getFloatProperty(VehiclePropertyIds.TIRE_PRESSURE, areaId)
+                if (kpa.isFinite() && kpa > 0f) {
+                    parts.add("$label ${formatPressure(kpa)}")
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        // Fallback if OEM exposes TIRE_PRESSURE on global/unknown area 0
+        if (parts.isEmpty()) {
+            try {
+                val kpa = manager.getFloatProperty(VehiclePropertyIds.TIRE_PRESSURE, VehicleAreaWheel.WHEEL_UNKNOWN)
+                if (kpa.isFinite() && kpa > 0f) {
+                    parts.add(formatPressure(kpa))
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        try {
+            val minKpa = manager.getFloatProperty(VehiclePropertyIds.CRITICALLY_LOW_TIRE_PRESSURE, 0)
+            if (minKpa.isFinite() && minKpa > 0f) {
+                parts.add("Min ${formatPressure(minKpa)}")
+            }
+        } catch (_: Exception) {
+        }
+
+        return if (parts.isEmpty()) null else parts.joinToString(" · ")
+    }
 
     var carInfo = false
     var carInfoMake: String = "unknown Make"
@@ -62,39 +240,55 @@ class CarWrapper(context: Context) {
 
         val p =  context.packageManager.getPackageInfo(context.packageName, 0)
         carPackageName = p.packageName
-        carPackageVer = p.versionName
+        carPackageVer = p.versionName ?: "unknown PackageVersion"
 
         carPackageInstallUuid = context.getSharedPreferences("CarStats", Context.MODE_PRIVATE).getString("uuid","unknown Uuid")?:"unknown Uuid";
         carUserPlate = context.getSharedPreferences("CarStats", Context.MODE_PRIVATE).getString("plate", carPackageInstallUuid.reversed().take(12).reversed())?:"unknown Plate";
 
-        car = Car.createCar(context)
-        carPropertyManager = car.getCarManager(Car.PROPERTY_SERVICE) as CarPropertyManager
+        try {
+            val createdCar = Car.createCar(context)
+            car = createdCar
+            carPropertyManager = createdCar?.getCarManager(Car.PROPERTY_SERVICE) as? CarPropertyManager
+        } catch (e: Throwable) {
+            car = null
+            carPropertyManager = null
+            statusDict[0] = "android.car unavailable: ${e.message ?: e::class.simpleName}"
+        }
     }
 
     fun <T>getProperty(propertyId: Int, areaId: Int = 0): CarPropertyValue<T>? {
-        return carPropertyManager.getProperty<T>(propertyId, areaId)
+        return try {
+            carPropertyManager?.getProperty<T>(propertyId, areaId)
+        } catch (_: Throwable) {
+            null
+        }
     }
     fun getIntProperty(propertyId: Int, areaId: Int = 0): Int {
-        return carPropertyManager.getIntProperty(propertyId, areaId)
+        val manager = carPropertyManager ?: throw IllegalStateException("CarPropertyManager unavailable")
+        return manager.getIntProperty(propertyId, areaId)
     }
     fun getIntArrayProperty(propertyId: Int, areaId: Int = 0): IntArray {
-        return carPropertyManager.getIntArrayProperty(propertyId, areaId)
+        val manager = carPropertyManager ?: return intArrayOf()
+        return manager.getIntArrayProperty(propertyId, areaId)
     }
     fun getFloatProperty(propertyId: Int, areaId: Int = 0): Float {
+        val manager = carPropertyManager ?: return NaN
         return try {
-            carPropertyManager.getFloatProperty(propertyId, areaId)
-        } catch  (e: Exception) {
+            manager.getFloatProperty(propertyId, areaId)
+        } catch (e: Throwable) {
             statusDict[propertyId] = e.message.toString()
             NaN // propertyId.toFloat()
         }
     }
     fun getBooleanProperty(propertyId: Int, areaId: Int = 0): Boolean {
-        return carPropertyManager.getBooleanProperty(propertyId, areaId)
+        val manager = carPropertyManager ?: return false
+        return manager.getBooleanProperty(propertyId, areaId)
     }
     fun getStringProperty(propertyId: Int, areaId: Int = 0): String {
+        val manager = carPropertyManager ?: return "carString $propertyId"
         return try {
-            carPropertyManager.getProperty<String>(propertyId, areaId).value as String
-        } catch (e: Exception) {
+            manager.getProperty<String>(propertyId, areaId).value as String
+        } catch (e: Throwable) {
             statusDict[propertyId] = e.message.toString()
             return "carString $propertyId"
         }
@@ -176,6 +370,142 @@ class CarWrapper(context: Context) {
         return getFloatProperty(VehiclePropertyIds.PERF_ODOMETER) // PERF_ODOMETER always zero - needs android.car.permission.CAR_MILEAGE?
     }
 
+    private val allKnownStandardPropertyIds: ArraySet<Int> by lazy {
+        val ids = ArraySet<Int>()
+        try {
+            for (field in VehiclePropertyIds::class.java.fields) {
+                if (field.type == Int::class.javaPrimitiveType) {
+                    ids.add(field.getInt(null))
+                }
+            }
+        } catch (_: Exception) {
+        }
+        ids
+    }
+
+    fun getAllAvailablePropertyConfigs(): List<CarPropertyConfig<*>> {
+        val manager = getPropertyManagerOrNull() ?: return emptyList()
+        val byId = LinkedHashMap<Int, CarPropertyConfig<*>>()
+
+        // 1. All properties returned by no-arg propertyList (includes OEM/vendor properties)
+        try {
+            for (cfg in manager.propertyList) {
+                byId[cfg.propertyId] = cfg
+            }
+        } catch (e: Exception) {
+            statusDict[0] = e.message.toString()
+        }
+
+        // 2. Also query all standard VehiclePropertyIds in case OEM/AAOS omits any from no-arg propertyList
+        try {
+            if (allKnownStandardPropertyIds.isNotEmpty()) {
+                for (cfg in manager.getPropertyList(allKnownStandardPropertyIds)) {
+                    byId.putIfAbsent(cfg.propertyId, cfg)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        return byId.values.toList()
+    }
+
+    fun getReadableProperties(disabledKeys: Set<String> = emptySet()): List<ReadableCarProperty> {
+        val manager = getPropertyManagerOrNull() ?: return emptyList()
+        val configs = getAllAvailablePropertyConfigs()
+        val result = mutableListOf<ReadableCarProperty>()
+
+        for (config in configs) {
+            val propertyId = config.propertyId
+            val propertyName = try {
+                VehiclePropertyIds.toString(propertyId)
+            } catch (_: Exception) {
+                "VHAL_0x${propertyId.toString(16)}"
+            }
+            val typeName = config.propertyType?.simpleName ?: "Unknown"
+
+            val configAccess = config.access
+            val configReadable = configAccess == CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_READ ||
+                configAccess == CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_READ_WRITE
+
+            // On API 33+, access may be specified per AreaIdConfig instead of CarPropertyConfig.getAccess()
+            val readableAreaIds = linkedSetOf<Int>()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    for (areaCfg in config.areaIdConfigs) {
+                        val areaAccess = areaCfg.access
+                        val areaReadable = areaAccess == CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_READ ||
+                            areaAccess == CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_READ_WRITE
+                        if (areaReadable || configReadable) {
+                            readableAreaIds.add(areaCfg.areaId)
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            if (readableAreaIds.isEmpty() && configReadable) {
+                val rawAreas = config.areaIds.takeIf { it.isNotEmpty() } ?: intArrayOf(0)
+                rawAreas.forEach { readableAreaIds.add(it) }
+            }
+
+            if (readableAreaIds.isEmpty()) continue
+
+            for (areaId in readableAreaIds) {
+                val key = "car:$propertyId:$areaId"
+                if (key in disabledKeys) {
+                    result.add(
+                        ReadableCarProperty(
+                            propertyId = propertyId,
+                            name = propertyName,
+                            areaId = areaId,
+                            value = "pausiert",
+                            typeName = typeName,
+                        )
+                    )
+                    continue
+                }
+                try {
+                    val propertyValue = manager.getProperty<Any>(propertyId, areaId)
+                    if (propertyValue != null && propertyValue.value != null) {
+                        val formatted = formatPropertyValue(propertyValue.value)
+                        val displayVal = if (propertyValue.status == CarPropertyValue.STATUS_AVAILABLE) {
+                            formatted
+                        } else {
+                            "$formatted (status ${propertyValue.status})"
+                        }
+                        result.add(
+                            ReadableCarProperty(
+                                propertyId = propertyId,
+                                name = propertyName,
+                                areaId = areaId,
+                                value = displayVal,
+                                typeName = typeName,
+                            )
+                        )
+                    }
+                } catch (_: Exception) {
+                    // Property requires an ungranted permission or is currently unavailable
+                }
+            }
+        }
+
+        return result.sortedWith(compareBy<ReadableCarProperty> { it.name }.thenBy { it.areaId })
+    }
+
+    fun formatPropertyValue(value: Any?): String {
+        return when (value) {
+            null -> "null"
+            is IntArray -> value.joinToString(prefix = "[", postfix = "]")
+            is FloatArray -> value.joinToString(prefix = "[", postfix = "]")
+            is LongArray -> value.joinToString(prefix = "[", postfix = "]")
+            is DoubleArray -> value.joinToString(prefix = "[", postfix = "]")
+            is ByteArray -> value.joinToString(prefix = "[", postfix = "]")
+            is BooleanArray -> value.joinToString(prefix = "[", postfix = "]")
+            is Array<*> -> value.joinToString(prefix = "[", postfix = "]")
+            else -> value.toString()
+        }
+    }
+
     private fun getFuelTypesFromIndices(indices: IntArray): String {
 
         val result = mutableListOf<String>()
@@ -186,6 +516,22 @@ class CarWrapper(context: Context) {
         }
         return result.joinToString(separator = ",")
     }
+
+    private val evConnectorTypes = mapOf(
+        EvConnectorType.UNKNOWN to "Unknown",
+        EvConnectorType.J1772 to "Type 1 (J1772)",
+        EvConnectorType.MENNEKES to "Type 2 (Mennekes)",
+        EvConnectorType.CHADEMO to "CHAdeMO",
+        EvConnectorType.COMBO_1 to "CCS1",
+        EvConnectorType.COMBO_2 to "CCS2",
+        EvConnectorType.TESLA_ROADSTER to "Tesla Roadster",
+        EvConnectorType.TESLA_HPWC to "Tesla HPWC",
+        EvConnectorType.TESLA_SUPERCHARGER to "Tesla Supercharger",
+        EvConnectorType.GBT to "GB/T AC",
+        EvConnectorType.GBT_DC to "GB/T DC",
+        EvConnectorType.SCAME to "SCAME",
+        EvConnectorType.OTHER to "Other"
+    )
 
     private val fuelTypes = mapOf(
         FuelType.UNKNOWN to "UNKNOWN",

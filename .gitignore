@@ -1,16 +1,48 @@
+# Gradle and Kotlin caches
+.gradle/
+.kotlin/
+build/
+**/build/
+
+# Android Studio / IntelliJ
+.idea/
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+*.ipr
+*.iws
+captures/
+.externalNativeBuild/
+.cxx/
+.navigation/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+
+# Local configuration
 local.properties
-.idea
+
+# Built application files and binaries
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+app/release/*
+!app/release/app-release.aab
+app/debug/
+
+# Keystores and signing secrets
+*.jks
+*.keystore
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
